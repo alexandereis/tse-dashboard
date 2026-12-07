@@ -187,7 +187,162 @@ def caso_anulacao_leva_o_motivo():
     return problemas
 
 
+def _item_inlabs(hierarquia, titulo, texto, data="03/12/2026"):
+    return {"hierarchyStr": hierarquia, "title": titulo, "pubDate": data, "urlTitle": "",
+            "content": "", "texto": texto, "url": "https://pesquisa.in.gov.br/x#materia=1",
+            "idMateria": "1"}
+
+
+TO_928_929 = (
+    "PORTARIA PRES/DG/SGP/COEDE/SEGED Nº 928, DE 1º DE DEZEMBRO DE 2026 O PRESIDENTE DO TRIBUNAL "
+    "REGIONAL ELEITORAL DO TOCANTINS resolve: Art. 1º Nomear, em caráter efetivo, o candidato PABLO "
+    "CORREA COSTA, para exercer, neste Tribunal, o cargo de Analista Judiciário, Área Apoio "
+    "Especializado, Especialidade Tecnologia da Informação, Classe A, Padrão 1. Art. 2º Esta Portaria "
+    "entra em vigor na data da sua publicação. Des. ADOLFO AMARO MENDES PORTARIA "
+    "PRES/DG/SGP/COEDE/SEGED Nº 929, DE 1º DE DEZEMBRO DE 2026 O PRESIDENTE DO TRIBUNAL REGIONAL "
+    "ELEITORAL DO TOCANTINS resolve: Art. 1º Nomear, em caráter efetivo, o candidato RIVALDO SOARES "
+    "DO NASCIMENTO, para exercer, neste Tribunal, o cargo de Analista Judiciário, Área Apoio "
+    "Especializado, Especialidade Tecnologia da Informação, Classe A, Padrão 1. Art. 2º Esta Portaria "
+    "entra em vigor na data da sua publicação. Des. ADOLFO AMARO MENDES")
+
+DF_220 = (
+    "PORTARIA Nº 220, DE 12 DE AGOSTO DE 2026 O PRESIDENTE DO TRIBUNAL REGIONAL ELEITORAL DO DISTRITO "
+    "FEDERAL resolve: Art. 1º Tornar sem efeito a nomeação do candidato Darlan Henrique da Silva "
+    "Venturelli, para o cargo efetivo de Analista Judiciário, Área: Apoio Especializado, Especialidade: "
+    "Tecnologia da Informação, de que trata a Portaria Presidência nº 148/2026, publicada no Diário "
+    "Oficial da União do dia 3 de junho de 2026, em razão de apresentação de termo de desistência "
+    "temporária. Art. 2º Nomear o candidato Darlan Henrique da Silva Venturelli, classificado em 4º lugar "
+    "na cota reservada a candidatos com deficiência no Concurso Público de Provas, para ocupar o cargo "
+    "efetivo de Analista Judiciário, Área: Apoio Especializado, Especialidade: Tecnologia da Informação, "
+    "Classe A, Padrão 1, do Quadro de Pessoal Permanente deste Tribunal.")
+
+TJDFT_651 = (
+    "PORTARIA GPR Nº 651, DE 8 DE OUTUBRO DE 2026 O PRESIDENTE DO TRIBUNAL DE JUSTIÇA DO DISTRITO "
+    "FEDERAL E DOS TERRITÓRIOS resolve: Art. 1º Nomear as pessoas candidatas abaixo habilitadas na ampla "
+    "concorrência do Concurso Público Unificado da Justiça Eleitoral do Tribunal Regional Eleitoral do "
+    "Distrito Federal, para o cargo efetivo de Técnico Judiciário, Área Apoio Especializado, "
+    "Especialidade Programação de Sistemas, Classe A, Padrão 1, do Quadro de Pessoal deste Órgão: I - "
+    "Gustavo Pedro Lima de Faria; e II - Alyne do Nascimento Silva. Art. 2º Esta Portaria entra em vigor "
+    "na data de sua publicação.")
+
+MT_292 = (
+    "PORTARIA TRE/MT Nº 292, DE 2 DE JULHO DE 2026 A PRESIDENTE DO TRIBUNAL REGIONAL ELEITORAL DE MATO "
+    "GROSSO, CONSIDERANDO a realização do Concurso Público Nacional Unificado da Justiça Eleitoral; "
+    "CONSIDERANDO a autorização concedida pelo Tribunal Regional do Trabalho da 23ª Região para o "
+    "aproveitamento, por este Tribunal, de candidatos aprovados em seu concurso público, resolve: Art. 1º "
+    "Nomear o candidato EVERSON ANTONIO DA SILVA, classificado em 20º lugar na categoria ampla "
+    "concorrência, no Concurso Público de Provas do Tribunal Regional do Trabalho da 23ª Região, para "
+    "exercer em caráter efetivo o cargo de Técnico Judiciário, Área: Apoio Especializado, Especialidade: "
+    "Programação de Sistemas. Art. 2º Esta Portaria entrará em vigor na data da sua publicação.")
+
+
+def caso_materia_com_varios_atos():
+    """Cada nomeado sai com a portaria do PRÓPRIO bloco (TRE-TO, 03/12/2026)."""
+    item = _item_inlabs("Poder Judiciário/Tribunal Regional Eleitoral do Tocantins",
+                        "PORTARIA PRES/DG/SGP/COEDE/SEGED Nº 928, DE 1º DE DEZEMBRO DE 2026", TO_928_929)
+    regs, _, _ = collect.processar_portaria(item, texto=item["texto"])
+    got = sorted((r["nome"], r["portaria"]) for r in regs)
+    esperado = [("Pablo Correa Costa", "PORTARIA Nº 928"), ("Rivaldo Soares do Nascimento", "PORTARIA Nº 929")]
+    return [] if got == esperado else [f"veio {got}"]
+
+
+def caso_renomeacao_no_mesmo_ato():
+    """TRE-DF 220: desfaz a nomeação da Portaria 148 e nomeia a mesma pessoa de
+    novo. Saem as duas coisas: a anulação da 148 e a nomeação da 220."""
+    item = _item_inlabs("Poder Judiciário/Tribunal Regional Eleitoral do Distrito Federal/Presidência",
+                        "PORTARIA Nº 220, DE 12 DE AGOSTO DE 2026", DF_220, data="14/08/2026")
+    regs, anuls, _ = collect.processar_portaria(item, texto=item["texto"])
+    problemas = []
+    if [(r["nome"], r["portaria"]) for r in regs] != [("Darlan Henrique da Silva Venturelli", "PORTARIA Nº 220")]:
+        problemas.append(f"nomeações: {[(r['nome'], r['portaria']) for r in regs]}")
+    if [(a["nome"], a["portaria_desfeita"]) for a in anuls] != [("Darlan Henrique da Silva Venturelli", "148")]:
+        problemas.append(f"anulações: {[(a['nome'], a['portaria_desfeita']) for a in anuls]}")
+    return problemas
+
+
+def caso_base_guarda_a_renomeacao():
+    """A base é por (tribunal, cargo, nome). A renomeação depois de uma anulação
+    é outra nomeação e precisa de linha própria — mas só ela: o mesmo ato lido de
+    novo, ou outro ato com o mesmo nome sem anulação no meio, não duplica."""
+    antiga = {"uf": "DF", "cargo": "Analista Judiciário", "nome": "Darlan Henrique da Silva Venturelli",
+              "data": "2026-06-03", "portaria": "PORTARIA Nº 148"}
+    nova = dict(antiga, data="2026-08-14", portaria="PORTARIA Nº 220")
+    anul_148 = {"uf": "DF", "nome": "Darlan Henrique da Silva Venturelli", "portaria_desfeita": "148",
+                "data": "2026-08-14"}
+    problemas = []
+    base = {collect.chave_registro(antiga): dict(antiga)}
+    if collect.somar_novos(base, [nova], [anul_148]) != 1 or len(base) != 2:
+        problemas.append(f"renomeação não entrou: {sorted(base)}")
+    if collect.somar_novos(base, [dict(nova)], [anul_148]) != 0 or len(base) != 2:
+        problemas.append("a mesma renomeação lida de novo duplicou")
+    base = {collect.chave_registro(antiga): dict(antiga)}
+    if collect.somar_novos(base, [nova], []) != 0:
+        problemas.append("sem anulação da 148, a 220 não é renomeação (é o mesmo nome em outro ato)")
+    # as duas nomeações na mesma execução, na ordem em que o coletor as acha
+    # (da mais nova para a mais velha)
+    base = {}
+    if collect.somar_novos(base, [nova, antiga], [anul_148]) != 2:
+        problemas.append(f"148 e 220 na mesma execução: {sorted(base)}")
+    return problemas
+
+
+def caso_coleta_separa_original_e_republicacao():
+    """A coleta junta o mesmo nomeado lido duas vezes no MESMO ato (INLabs e
+    portal, por exemplo), mas não a republicação (TRE-PB 312: original em 24/08,
+    republicada em 16/09). Com a janela longa, um apagava o outro e a correção
+    via uma republicação sem metade dos nomes ("não traz mais fulano")."""
+    lucas = {"uf": "PB", "cargo": "Técnico Judiciário", "nome": "Lucas Pereira Castanheira Nascimento",
+             "portaria": "PORTARIA Nº 312", "data": "2026-08-24"}
+    repub = dict(lucas, data="2026-09-16", _correcao={"tipo": "republicacao"})
+    outra_fonte = dict(lucas, url="https://www.in.gov.br/x")
+    problemas = []
+    if collect.chave_coleta(lucas) == collect.chave_coleta(repub):
+        problemas.append("original e republicação caíram na mesma chave")
+    if collect.chave_coleta(lucas) != collect.chave_coleta(outra_fonte):
+        problemas.append("o mesmo ato lido em duas fontes virou dois registros")
+    return problemas
+
+
+def caso_aproveitamento_marcado():
+    """Os dois aproveitamentos saem marcados: outro órgão nomeando candidato do
+    concurso (TJDFT, lista do TRE-DF) e TRE nomeando candidato de outro
+    concurso (TRE-MT, concurso do TRT-23)."""
+    problemas = []
+    item = _item_inlabs("Poder Judiciário/Tribunal de Justiça do Distrito Federal e dos Territórios/Presidência",
+                        "PORTARIA GPR Nº 651, DE 8 DE OUTUBRO DE 2026", TJDFT_651, data="14/10/2026")
+    regs, _, _ = collect.processar_portaria(item, texto=item["texto"])
+    marcas = {(r["uf"], str(r.get("aproveitamento"))) for r in regs}
+    if marcas != {("DF", str({"tipo": "outro_orgao", "orgao": "TJDFT"}))} or len(regs) != 2:
+        problemas.append(f"TJDFT 651: {marcas} ({len(regs)} nomeados)")
+    item = _item_inlabs("Poder Judiciário/Tribunal Regional Eleitoral de Mato Grosso",
+                        "PORTARIA TRE/MT Nº 292, DE 2 DE JULHO DE 2026", MT_292, data="07/07/2026")
+    regs, _, _ = collect.processar_portaria(item, texto=item["texto"])
+    if [(r["uf"], r.get("aproveitamento")) for r in regs] != [("MT", {"tipo": "outro_concurso", "orgao": "TRT-23"})]:
+        problemas.append(f"MT 292: {[(r['uf'], r.get('aproveitamento')) for r in regs]}")
+    item = _item_inlabs("Poder Judiciário/Tribunal Regional Eleitoral do Tocantins",
+                        "PORTARIA PRES/DG/SGP/COEDE/SEGED Nº 928, DE 1º DE DEZEMBRO DE 2026", TO_928_929)
+    regs, _, _ = collect.processar_portaria(item, texto=item["texto"])
+    if any(r.get("aproveitamento") for r in regs):
+        problemas.append("nomeação do próprio concurso saiu marcada como aproveitamento")
+    return problemas
+
+
+def caso_totais_sem_aproveitamento():
+    """Aproveitamento fica no arquivo (aparece na lista), mas fora dos totais."""
+    vig = [{"nome": "A"}, {"nome": "B", "aproveitamento": {"tipo": "outro_orgao", "orgao": "TJDFT"}}]
+    sem = [{"nome": "C"}, {"nome": "D", "aproveitamento": {"tipo": "outro_concurso", "orgao": "TRT-23"}}]
+    t = collect.totais(vig, sem)
+    esperado = {"total": 1, "total_publicado": 2, "total_sem_efeito": 1, "total_aproveitamento": 2}
+    return [] if t == esperado else [f"veio {t}"]
+
+
 CASOS = {
+    "matéria com várias portarias: cada nomeado com a sua (TRE-TO 928/929)": caso_materia_com_varios_atos,
+    "renomeação no mesmo ato que tornou sem efeito (TRE-DF 220)": caso_renomeacao_no_mesmo_ato,
+    "base guarda a renomeação sem duplicar o resto": caso_base_guarda_a_renomeacao,
+    "coleta separa o ato original da republicação (TRE-PB 312)": caso_coleta_separa_original_e_republicacao,
+    "aproveitamento marcado (TJDFT 651, TRE-MT 292)": caso_aproveitamento_marcado,
+    "totais não contam aproveitamento": caso_totais_sem_aproveitamento,
     "busca: resumo sem o nome do tribunal (TRE-MS 196)": caso_resumo_sem_nome_do_tribunal,
     "download falhou: ato não conta como avaliado": caso_download_falhou_nao_marca_como_visto,
     "ato que torna sem efeito vira anulação (TRE-SE 587)": caso_ato_de_anulacao_vira_anulacao,

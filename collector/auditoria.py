@@ -128,6 +128,17 @@ class Base:
         self._nomes = {(r.get("uf", ""), sem_acento(n))
                        for r in list(registros) + list(seed)
                        for n in (r.get("nome", ""), r.get("nome_publicado", "")) if n}
+        # Os atos de cada pessoa e os que foram desfeitos: quem está na base só
+        # com nomeações desfeitas e aparece num ato NOVO foi renomeado — e isso
+        # a base ainda não tem (TRE-DF 220, 14/08/2026).
+        self._atos = {}
+        for r in list(registros) + list(seed):
+            for n in (r.get("nome", ""), r.get("nome_publicado", "")):
+                if n:
+                    self._atos.setdefault((r.get("uf", ""), sem_acento(n)), set()).add(
+                        anul._numero(r.get("portaria", "")))
+        self._desfeitos = {(a.get("uf", ""), sem_acento(a.get("nome", "")),
+                            anul._numero(a.get("portaria_desfeita", ""))) for a in anulacoes}
         self._anul_chaves = {anul.chave_anulacao(a) for a in anulacoes}
         self._anul_no_ato = {(a.get("uf", ""), sem_acento(a.get("nome", "")), a.get("url", ""))
                              for a in anulacoes}
@@ -139,7 +150,16 @@ class Base:
         return cls(registros, seed, anul.carregar(ARQ_ANULACOES))
 
     def nomeado_conhecido(self, reg):
-        return (reg.get("uf", ""), sem_acento(reg.get("nome", ""))) in self._nomes
+        chave = (reg.get("uf", ""), sem_acento(reg.get("nome", "")))
+        if chave not in self._nomes:
+            return False
+        ato = anul._numero(reg.get("portaria", ""))
+        atos = self._atos.get(chave, set())
+        if not ato or ato in atos:
+            return True
+        # Na base, mas com todas as nomeações desfeitas, e este é outro ato:
+        # renomeação que falta.
+        return any(chave + (a,) not in self._desfeitos for a in atos)
 
     def anulacao_conhecida(self, a):
         if anul.chave_anulacao(a) in self._anul_chaves:

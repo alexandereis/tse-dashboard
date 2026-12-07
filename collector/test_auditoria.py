@@ -149,7 +149,29 @@ def caso_avaliar_ato_normal():
     return p
 
 
+def caso_base_acusa_renomeacao_que_falta():
+    """TRE-DF 220 (14/08/2026) desfez a nomeacao de Darlan pela Portaria 148 e o
+    nomeou de novo. Com a base sabendo so da 148 (desfeita), a 220 e nomeacao
+    que falta — antes, bastava o nome estar na base para a varredura calar."""
+    regs = [{"uf": "DF", "cargo": "Analista Judiciario", "nome": "Darlan Henrique da Silva Venturelli",
+             "portaria": "PORTARIA N 148"}]
+    anuls = [{"uf": "DF", "nome": "Darlan Henrique da Silva Venturelli", "portaria_desfeita": "148",
+              "data": "2026-08-14", "url": "x"}]
+    nova = {"uf": "DF", "nome": "Darlan Henrique da Silva Venturelli", "portaria": "PORTARIA N 220"}
+    p = []
+    if aud.Base(regs, [], anuls).nomeado_conhecido(nova):
+        p.append("renomeacao (220) passou por conhecida so porque o nome esta na base")
+    if not aud.Base(regs, [], anuls).nomeado_conhecido(dict(nova, portaria="PORTARIA N 148")):
+        p.append("o proprio ato 148 deixou de ser reconhecido")
+    if not aud.Base(regs, [], []).nomeado_conhecido(nova):
+        p.append("sem anulacao no meio, outro ato com o mesmo nome deve contar como conhecido")
+    if not aud.Base(regs + [dict(regs[0], portaria="PORTARIA N 220", renomeacao=True)], [], anuls).nomeado_conhecido(nova):
+        p.append("com a 220 na base, ainda acusou")
+    return p
+
+
 CASOS = {
+    "Base acusa renomeacao que falta (TRE-DF 220)": caso_base_acusa_renomeacao_que_falta,
     "cheiro de nomeacao perdida (nomear + TI + 0 nomeados)": caso_cheiro_de_nomeacao_perdida,
     "Base reconhece nomeado (acento/caixa; grafia diferente acusa)": caso_base_reconhece_nomeado,
     "Base reconhece anulacao (mesmo ato = mesma; outro ato = outra)": caso_base_reconhece_anulacao,

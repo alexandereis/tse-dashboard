@@ -270,10 +270,15 @@ def aplicar(registros, correcoes):
     # A republicação virou um registro próprio (com a data da republicação)
     # antes de a correção ser conhecida; agora ele tem a mesma chave da
     # nomeação corrigida. Fica a nomeação ORIGINAL, que é a que tem a data certa.
+    # A renomeação (mesma pessoa e cargo, outro ato, depois de uma anulação) não
+    # é duplicata: a chave dela leva o número do ato, como em
+    # collect.chave_registro.
     unicos = {}
     for r in sorted(saida, key=lambda x: (x.get("data") or "9999", x.get("corrigido_em") or "")):
-        unicos.setdefault((r.get("uf", ""), r.get("cargo", ""),
-                           _sem_acento(r.get("nome", ""))), r)
+        chave = (r.get("uf", ""), r.get("cargo", ""), _sem_acento(r.get("nome", "")))
+        if r.get("renomeacao"):
+            chave += (_numero(r.get("portaria")),)
+        unicos.setdefault(chave, r)
     return list(unicos.values()), aplicadas
 
 

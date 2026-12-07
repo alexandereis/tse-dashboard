@@ -74,6 +74,7 @@
     body.light .text-violet-300 { color:#7c3aed !important; }
     body.light .text-emerald-300 { color:#059669 !important; }
     body.light .text-amber-300 { color:#b45309 !important; }
+    body.light .text-sky-300 { color:#0369a1 !important; }
     body.light .aba { color:#64748b; }
     body.light .aba.ativa { color:#1e293b; }
     body.light .aba:hover { color:#0f172a; }
@@ -240,6 +241,12 @@
             com a <strong>data do ato original</strong> — o link <em>republicação</em> ao lado
             da portaria leva ao texto corrigido. A busca também acha pela grafia antiga.
           </p>
+          <p class="text-[11px] text-slate-500 mt-1 max-w-xl">
+            O selo <span class="text-sky-300 font-semibold">aproveitamento</span> marca quem foi
+            nomeado fora do concurso unificado de um tribunal eleitoral — outro órgão usando a
+            lista de um TRE, ou um TRE usando o concurso de outro órgão. Essas nomeações aparecem
+            aqui, mas ficam <strong>fora das contas</strong> do painel.
+          </p>
           <label class="inline-flex items-center gap-2 mt-2 text-xs text-slate-400 cursor-pointer select-none">
             <input id="incluirSemEfeito" type="checkbox" class="accent-amber-500 w-3.5 h-3.5">
             Incluir nomeações tornadas sem efeito
@@ -334,7 +341,7 @@
   </main>
 
   <script>
-    const APP_VERSION = '1.20.0';
+    const APP_VERSION = '1.21.0';
     const norm = s => (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); // tira acentos
     // Os 28 órgãos da Justiça Eleitoral (26 estados + DF + TSE).
     const TODOS_ORGAOS = {
@@ -367,11 +374,15 @@
       SP:[3,5], RJ:[4,5],
       PR:[3,6], SC:[3,7], RS:[3,8]
     };
-    // DADOS = nomeações EM VIGOR (é o que alimenta números, mapa e gráficos).
-    // SEM_EFEITO = as que o tribunal desfez; ficam no arquivo, marcadas, para
-    // quem procurar um nome que viu em outro lugar entender por que ele não
-    // conta mais. TODOS é a soma — quantas convocações já saíram no DOU.
-    let DADOS = [], SEM_EFEITO = [], TODOS = [];
+    // DADOS = nomeações EM VIGOR do concurso (é o que alimenta números, mapa e
+    // gráficos). SEM_EFEITO = as que o tribunal desfez; ficam no arquivo,
+    // marcadas, para quem procurar um nome que viu em outro lugar entender por
+    // que ele não conta mais. APROVEITAMENTO = nomeações fora do concurso
+    // unificado de um tribunal eleitoral: outro órgão usando a lista de um TRE
+    // (TJDFT com a lista do TRE-DF) ou um TRE usando o concurso de outro órgão
+    // (TRE-MT com o do TRT-23) — aparecem na Lista Completa, com selo, e não
+    // entram em conta nenhuma. TODOS = tudo o que saiu no DOU.
+    let DADOS = [], SEM_EFEITO = [], APROVEITAMENTO = [], TODOS = [];
     let charts = {};
     let ordenarPor = 'data', ordenarDir = -1, paginaAtual = 1;
     const POR_PAGINA = 25;
@@ -394,8 +405,10 @@
 
     function aplicarDados(json, primeira){
       TODOS = json.registros || [];
-      SEM_EFEITO = TODOS.filter(d => d.situacao === 'sem_efeito');
-      DADOS = TODOS.filter(d => d.situacao !== 'sem_efeito');
+      APROVEITAMENTO = TODOS.filter(d => d.aproveitamento);
+      const doConcurso = TODOS.filter(d => !d.aproveitamento);
+      SEM_EFEITO = doConcurso.filter(d => d.situacao === 'sem_efeito');
+      DADOS = doConcurso.filter(d => d.situacao !== 'sem_efeito');
       document.getElementById('updatedAt').textContent = fmtDataUpdate(json.atualizado_em);
       ultimaAtualizacao = json.atualizado_em;
       popularFiltros();
@@ -418,7 +431,10 @@
 
     // A cada 5 minutos verifica se há dados novos; se houver, atualiza a tela
     // sozinha (sem F5) e mostra um aviso discreto.
-    const chaveReg = d => d.uf + '|' + d.cargo + '|' + (d.nome||'').toLowerCase();
+    // A renomeação (mesma pessoa e cargo, outro ato, depois de uma anulação) é
+    // outra nomeação: a chave dela leva a portaria, como no coletor.
+    const chaveReg = d => d.uf + '|' + d.cargo + '|' + (d.nome||'').toLowerCase()
+      + (d.renomeacao ? '|' + (d.portaria||'') : '');
 
     function iniciarAutoAtualizacao(){
       setInterval(async () => {
@@ -646,14 +662,14 @@
       if(chkSemEfeito) chkSemEfeito.addEventListener('change', ()=>{ paginaAtual = 1; renderTabela(); });
     }
 
-    // 'incluirSemEfeito' só vale para a tabela da Lista Completa; o resto do
-    // painel (números, mapa, gráficos, convocações do dia) conta apenas as
-    // nomeações em vigor.
+    // A tabela da Lista Completa (e o CSV) mostra também o aproveitamento, com
+    // selo; 'incluirSemEfeito' só vale para ela. O resto do painel (números,
+    // mapa, gráficos, convocações do dia) conta apenas DADOS.
     function dadosFiltrados(incluirSemEfeito){
       const uf = document.getElementById('filtroUF').value;
       const cargo = document.getElementById('filtroCargo').value;
       const q = norm(document.getElementById('busca').value.trim());
-      const fonte = incluirSemEfeito ? TODOS : DADOS;
+      const fonte = TODOS.filter(d => incluirSemEfeito || d.situacao !== 'sem_efeito');
       return fonte.filter(d=>
         (!uf || d.uf===uf) &&
         (!cargo || d.cargo===cargo) &&
@@ -815,12 +831,12 @@
       // da válida vira dado errado assim que sai do painel.
       const head = ['Nome','UF','Órgão','Cargo','Especialidade','Data','Portaria','Link',
                     'Situação','Sem efeito em','Motivo','Ato que desfez',
-                    'Nome no ato original','Texto corrigido em'];
+                    'Nome no ato original','Texto corrigido em','Aproveitamento (fora das contas)'];
       const esc = v => `"${String(v ?? '').replace(/"/g,'""')}"`;
       const linhas = dados.map(d => [d.nome,d.uf,d.orgao,d.cargo,d.especialidade,d.data_br,d.portaria,d.url,
         d.situacao === 'sem_efeito' ? 'Tornada sem efeito' : 'Em vigor',
         d.sem_efeito_em_br || '', d.sem_efeito_motivo || '', d.sem_efeito_ato || '',
-        d.nome_publicado || '', d.corrigido_em_br || ''].map(esc).join(','));
+        d.nome_publicado || '', d.corrigido_em_br || '', textoAproveitamento(d)].map(esc).join(','));
       const csv = '﻿' + [head.join(','), ...linhas].join('\n'); // BOM p/ acentos no Excel
       const blob = new Blob([csv], { type:'text/csv;charset=utf-8' });
       const a = document.createElement('a');
@@ -880,14 +896,30 @@
       // fonte acha que estamos mostrando MENOS convocações do que houve — a
       // diferença são justamente as nomeações que os tribunais desfizeram.
       const box = document.getElementById('kpiPublicado');
+      const publicadas = DADOS.length + SEM_EFEITO.length;
+      // O aproveitamento fica fora dos números, mas dito aqui: quem compara o
+      // painel com outra fonte que o conta precisa saber de onde vem a diferença.
+      const aprov = APROVEITAMENTO.length
+        ? ` · <span class="text-sky-300 font-semibold cursor-help" title="Nomeações fora do concurso unificado de um tribunal eleitoral (outro órgão usando a lista de um TRE, ou um TRE usando o concurso de outro órgão). Estão na Lista Completa, com selo, e não entram nas contas.">${APROVEITAMENTO.length} de aproveitamento, fora da conta</span>`
+        : '';
       if(SEM_EFEITO.length){
-        box.innerHTML = `de <strong class="text-slate-300">${TODOS.length}</strong> convocações já publicadas · ` +
-          `<button id="linkSemEfeito" class="text-amber-300 hover:underline font-semibold">${SEM_EFEITO.length} tornadas sem efeito</button>`;
+        box.innerHTML = `de <strong class="text-slate-300">${publicadas}</strong> convocações já publicadas · ` +
+          `<button id="linkSemEfeito" class="text-amber-300 hover:underline font-semibold">${SEM_EFEITO.length} tornadas sem efeito</button>` + aprov;
         const b = document.getElementById('linkSemEfeito');
         if(b) b.addEventListener('click', ()=> trocarAba('movimentacoes'));
       } else {
-        box.textContent = `de ${TODOS.length} convocações já publicadas`;
+        box.innerHTML = `de ${publicadas} convocações já publicadas` + aprov;
       }
+    }
+
+    // Aproveitamento, por extenso: quem nomeou e de que lista ou concurso.
+    function textoAproveitamento(d){
+      const a = d.aproveitamento;
+      if(!a) return '';
+      const tre = d.uf === 'TSE' ? 'TSE' : 'TRE-' + d.uf;
+      return a.tipo === 'outro_orgao'
+        ? `Nomeado pelo ${a.orgao} com a lista do ${tre} do concurso unificado`
+        : `Candidato do concurso do ${a.orgao}, nomeado pelo ${tre}`;
     }
 
     function renderGraficos(){
@@ -1009,8 +1041,10 @@
         const desfeita = d.situacao === 'sem_efeito';
         // A linha desfeita fica apagada e com o nome riscado: dá para achar a
         // pessoa, e fica claro num relance que aquela nomeação não vale mais.
-        const etiqueta = desfeita
-          ? ` <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 align-middle whitespace-nowrap" title="${d.sem_efeito_motivo ? d.sem_efeito_motivo + ' — ' : ''}${d.sem_efeito_ato||''}, de ${d.sem_efeito_em_br||''}">sem efeito</span>` : '';
+        const etiqueta = (desfeita
+          ? ` <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 align-middle whitespace-nowrap" title="${d.sem_efeito_motivo ? d.sem_efeito_motivo + ' — ' : ''}${d.sem_efeito_ato||''}, de ${d.sem_efeito_em_br||''}">sem efeito</span>` : '')
+          + (d.aproveitamento
+          ? ` <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 align-middle whitespace-nowrap cursor-help" title="${textoAproveitamento(d)} — fora das contas do painel">aproveitamento · ${d.aproveitamento.tipo === 'outro_orgao' ? d.aproveitamento.orgao : 'concurso ' + d.aproveitamento.orgao}</span>` : '');
         return `<tr class="border-t border-white/5 hover:bg-white/5${desfeita?' opacity-60':''}">
           <td class="px-4 py-3 text-slate-500">${ini+i+1}</td>
           <td class="px-4 py-3 font-medium ${desfeita?'text-slate-400':'text-white'}"><span${desfeita?' class="line-through"':''}>${d.nome||''}</span>${d.classificacao?` <span class="text-[10px] font-bold text-amber-300" title="classificação no concurso">${d.classificacao}º</span>`:''}${etiqueta}</td>
@@ -1020,9 +1054,11 @@
           <td class="px-4 py-3">${d.url?`<a href="${d.url}" target="_blank" rel="noopener" class="text-indigo-400 hover:underline whitespace-nowrap">${d.portaria||'Ver'} ↗</a>`:(d.portaria||'')}${correcaoDoAto(d)}</td>
         </tr>`;
       }).join('') || vazio();
-      const universo = querSemEfeito() ? TODOS.length : DADOS.length;
+      const universo = TODOS.filter(d => querSemEfeito() || d.situacao !== 'sem_efeito');
+      const nAprov = universo.filter(d => d.aproveitamento).length;
       document.getElementById('contador').textContent = total
-        ? `Mostrando ${ini+1}–${ini+visiveis.length} de ${total} (${universo} no total${querSemEfeito()?', incluindo as tornadas sem efeito':''}).`
+        ? `Mostrando ${ini+1}–${ini+visiveis.length} de ${total} (${universo.length} no total${querSemEfeito()?', incluindo as tornadas sem efeito':''}`
+          + `${nAprov ? `; ${nAprov} de aproveitamento, fora das contas` : ''}).`
         : 'Nenhuma nomeação para os filtros atuais.';
       const btnVer = document.getElementById('verSemEfeito');
       if(btnVer) btnVer.addEventListener('click', ()=>{

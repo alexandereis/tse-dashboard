@@ -6,7 +6,8 @@ Rode com:  python3 test_parser.py
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from parser import extrair_nomeados, _limpar_esp
+from parser import (extrair_nomeados, _limpar_esp, atos_da_materia,
+                    concurso_de_outro_orgao, sigla_orgao_externo)
 
 CASOS = {
  "A/DF (inline c/ classificacao)": (
@@ -356,6 +357,22 @@ CASOS = {
     ["Gustavo Pedro Lima de Faria", "Alyne do Nascimento Silva", "Bruno Eric de Almeida Santana",
      "Mateus de Souza Pequeno Furtado de Mendonca"]),
 
+ "DF 220 (real: torna sem efeito no Art. 2 e NOMEIA DE NOVO no Art. 8)": (
+    "Art. 1 Tornar sem efeito a nomeacao da candidata Roberta Menezes Pedrosa, para o cargo efetivo de "
+    "Analista Judiciario, Area Judiciaria, de que trata a Portaria Presidencia n 148/2026, em razao de "
+    "apresentacao de termo de desistencia temporaria. Art. 2 Tornar sem efeito a nomeacao do candidato "
+    "Darlan Henrique da Silva Venturelli, para o cargo efetivo de Analista Judiciario, Area: Apoio "
+    "Especializado, Especialidade: Tecnologia da Informacao, de que trata a Portaria Presidencia n "
+    "148/2026, publicada no Diario Oficial da Uniao do dia 3 de junho de 2026, em razao de apresentacao "
+    "de termo de desistencia temporaria. Art. 6 Nomear a candidata Misma Lais Valerio Tavares Ferreira, "
+    "classificada em 23 lugar no Concurso Publico de Provas, para ocupar o cargo efetivo de Analista "
+    "Judiciario, Area Judiciaria, Classe A, Padrao 1. Art. 8 Nomear o candidato Darlan Henrique da Silva "
+    "Venturelli, classificado em 4 lugar na cota reservada a candidatos com deficiencia no Concurso "
+    "Publico de Provas, destinado ao provimento das vagas deste Tribunal, para ocupar o cargo efetivo de "
+    "Analista Judiciario, Area: Apoio Especializado, Especialidade: Tecnologia da Informacao, Classe A, "
+    "Padrao 1, do Quadro de Pessoal Permanente deste Tribunal.",
+    ["Darlan Henrique da Silva Venturelli"]),
+
  "Lista em romanos que NAO e nomeacao (lotacao de servidores de TI)": (
     "Art. 1 Lotar na Secretaria de Tecnologia da Informacao os servidores ocupantes do cargo de Analista "
     "Judiciario, Area Apoio Especializado, Especialidade Tecnologia da Informacao, abaixo relacionados: "
@@ -395,8 +412,106 @@ def caso_especialidade_sem_sobra_de_tabela_nem_travessao():
     return problemas
 
 
+TO_928_929 = (
+    "PORTARIA PRES/DG/SGP/COEDE/SEGED Nº 928, DE 1º DE DEZEMBRO DE 2026 O PRESIDENTE DO TRIBUNAL "
+    "REGIONAL ELEITORAL DO TOCANTINS, considerando a Portaria TSE n 738, de 12 de novembro de 2026, "
+    "resolve: Art. 1 Nomear, em carater efetivo e observada a ordem de classificacao, o candidato PABLO "
+    "CORREA COSTA, para exercer, neste Tribunal, o cargo de Analista Judiciario, Area Apoio "
+    "Especializado, Especialidade Tecnologia da Informacao, Classe A, Padrao 1. Art. 2 Esta Portaria "
+    "entra em vigor na data da sua publicacao. Des. ADOLFO AMARO MENDES "
+    "PORTARIA PRES/DG/SGP/COEDE/SEGED Nº 929, DE 1º DE DEZEMBRO DE 2026 O PRESIDENTE DO TRIBUNAL "
+    "REGIONAL ELEITORAL DO TOCANTINS resolve: Art. 1 Nomear, em carater efetivo, o candidato RIVALDO "
+    "SOARES DO NASCIMENTO, para exercer, neste Tribunal, o cargo de Analista Judiciario, Area Apoio "
+    "Especializado, Especialidade Tecnologia da Informacao, Classe A, Padrao 1. Art. 2 Esta Portaria "
+    "entra em vigor na data da sua publicacao. Des. ADOLFO AMARO MENDES")
+
+MT_292 = (
+    "PORTARIA TRE/MT Nº 292, DE 2 DE JULHO DE 2026 A PRESIDENTE DO TRIBUNAL REGIONAL ELEITORAL DE MATO "
+    "GROSSO, CONSIDERANDO a realizacao do Concurso Publico Nacional Unificado da Justica Eleitoral, "
+    "organizado pelo Tribunal Superior Eleitoral; CONSIDERANDO a autorizacao concedida pelo Tribunal "
+    "Regional do Trabalho da 23ª Regiao para o aproveitamento, por este Tribunal, de candidatos "
+    "aprovados em seu concurso publico, resolve: Art. 1 Nomear o candidato EVERSON ANTONIO DA SILVA, "
+    "classificado em 20 lugar na categoria ampla concorrencia, no Concurso Publico de Provas do Tribunal "
+    "Regional do Trabalho da 23ª Regiao, para exercer em carater efetivo o cargo de Tecnico "
+    "Judiciario, Area: Apoio Especializado, Especialidade: Programacao de Sistemas. Art. 2 Esta Portaria "
+    "entrara em vigor na data da sua publicacao.")
+
+
+def caso_materia_com_varios_atos():
+    """TRE-TO publica uma portaria por nomeado na MESMA materia do DOU; o titulo
+    so traz o primeiro numero, e todos saiam com ele (03/12/2026: Rivaldo
+    Soares do Nascimento e da Portaria 929, nao da 928)."""
+    problemas = []
+    atos = atos_da_materia(TO_928_929)
+    rotulos = [(r, [n["nome"] for n in extrair_nomeados(t)]) for r, t in atos]
+    esperado = [("PORTARIA Nº 928", ["Pablo Correa Costa"]),
+                ("PORTARIA Nº 929", ["Rivaldo Soares do Nascimento"])]
+    if rotulos != esperado:
+        problemas.append(f"TO 928/929: {rotulos!r}")
+    # TRE-TO 812/813 (28/10/2026): cabecalhos em caixa mista; a 812 desfaz a
+    # nomeacao de Arnaldo e a 813 nomeia Andre Borba Netto Assis
+    misto = (
+        "Portaria PRES/DG/SGP/COEDE/SEGED Nº 812, de 20 de outubro de 2026 O PRESIDENTE DO TRIBUNAL "
+        "REGIONAL ELEITORAL DO TOCANTINS resolve: Art. 1 TORNAR SEM EFEITO, a nomeacao do candidato ARNALDO "
+        "COELHO TEIXEIRA JUNIOR, constante da Portaria TRE-TO n 699/2026, de 28 de setembro de 2026, "
+        "publicada no DOU n 186 de 1 de outubro de 2026, no cargo de Analista Judiciario, Area Apoio "
+        "Especializado, Especialidade Tecnologia da Informacao. Art. 2 Esta Portaria entra em vigor na data "
+        "da sua publicacao. Des. ADOLFO AMARO MENDES Portaria PRES/DG/SGP/COEDE/SEGED Nº 813, de 20 de "
+        "outubro de 2026 O PRESIDENTE DO TRIBUNAL REGIONAL ELEITORAL DO TOCANTINS resolve: Art. 1 Nomear, "
+        "em carater efetivo, o candidato ANDRE BORBA NETTO ASSIS, para exercer, neste Tribunal, o cargo de "
+        "Analista Judiciario, Area Apoio Especializado, Especialidade Tecnologia da Informacao, Classe A.")
+    got = [(r, [n["nome"] for n in extrair_nomeados(t)]) for r, t in atos_da_materia(misto)]
+    if got != [("PORTARIA Nº 812", []), ("PORTARIA Nº 813", ["Andre Borba Netto Assis"])]:
+        problemas.append(f"TO 812/813 (caixa mista): {got!r}")
+    # ato unico: citar outra portaria ("Portaria TSE n 738, de 12 de novembro")
+    # nao abre um segundo ato
+    unico = TO_928_929.split(" Des. ADOLFO")[0]
+    if atos_da_materia(unico):
+        problemas.append(f"ato unico foi dividido: {atos_da_materia(unico)!r}")
+    # citacao de outra portaria com data por extenso, em caixa mista ou alta,
+    # no meio do ato (TRE-SE 587): nao abre um segundo ato
+    citacao = (
+        "PORTARIA Nº 587, DE 28 DE AGOSTO DE 2026 A PRESIDENTE DO TRIBUNAL REGIONAL ELEITORAL DE "
+        "SERGIPE resolve: Art. 1 Tornar sem efeito a Portaria de Pessoal nº 504, de 23 de Julho de "
+        "2026, publicada no Diario Oficial da Uniao. Art. 2 Revogar a PORTARIA Nº 501, DE 20 DE "
+        "JULHO DE 2026. O candidato fica ciente.")
+    if atos_da_materia(citacao):
+        problemas.append(f"citacao de outra portaria abriu um ato: {atos_da_materia(citacao)!r}")
+    return problemas
+
+
+def caso_concurso_de_outro_orgao():
+    """TRE-MT 292/293 (07/07/2026) nomearam candidatos do concurso do TRT-23
+    (aproveitamento): o preambulo cita o Concurso Unificado, mas o artigo que
+    nomeia diz de onde o candidato vem. Ato do proprio concurso nao e marcado."""
+    problemas = []
+    if concurso_de_outro_orgao(MT_292) != "TRT-23":
+        problemas.append(f"MT 292: {concurso_de_outro_orgao(MT_292)!r}")
+    for tag in ("TJDFT 651 (real: cargo no caput e lista I - Nome; II - Nome; e IV - Nome.)",
+                "DF 220 (real: torna sem efeito no Art. 2 e NOMEIA DE NOVO no Art. 8)",
+                "PR 266 (alineas a) e b) - dois nomeados num NOMEAR so)"):
+        org = concurso_de_outro_orgao(CASOS[tag][0])
+        if org:
+            problemas.append(f"{tag.split(' (')[0]} marcado como outro concurso: {org!r}")
+    for nome, sigla in (("Tribunal de Justiça do Distrito Federal e dos Territórios", "TJDFT"),
+                        ("Tribunal Regional do Trabalho da 23ª Região", "TRT-23"),
+                        ("Tribunal Regional Federal da 1ª Região", "TRF-1")):
+        if sigla_orgao_externo(nome) != sigla:
+            problemas.append(f"sigla de {nome!r}: {sigla_orgao_externo(nome)!r}")
+    return problemas
+
+
 def main():
     ok = True
+    for titulo, caso in (("materia com varios atos: cada nomeado com a sua portaria (TO 928/929)",
+                          caso_materia_com_varios_atos),
+                         ("nomeado de concurso de outro orgao e marcado (MT 292, TRT-23)",
+                          caso_concurso_de_outro_orgao)):
+        problemas = caso()
+        print(f"[{'FALHA' if problemas else 'OK  '}] {titulo}")
+        for p in problemas:
+            ok = False
+            print(f"        {p}")
     problemas = caso_especialidade_sem_sobra_de_tabela_nem_travessao()
     if problemas:
         ok = False

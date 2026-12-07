@@ -61,6 +61,17 @@ Por isso o painel mostra **dois números**: quantas nomeações estão em vigor 
 quantas convocações já foram publicadas no total. Comparando com outras fontes,
 a diferença costuma ser exatamente essa.
 
+Quando a mesma pessoa é **nomeada de novo** depois de ter a nomeação tornada sem
+efeito (o TRE-DF fez isso com um candidato que pediu desistência temporária), as
+duas portarias aparecem, cada uma com a sua situação.
+
+**Aproveitamento** fica à parte. Às vezes outro órgão nomeia candidatos da lista
+de um TRE (o TJDFT usou a lista do TRE-DF em outubro de 2026), ou um TRE nomeia
+candidatos do concurso de outro órgão (o TRE-MT usou o concurso do TRT-23 em julho
+de 2026). Essas nomeações aparecem na Lista Completa com o selo
+**aproveitamento**, mas não entram em nenhuma conta do painel: não são nomeações
+do concurso unificado feitas por um tribunal eleitoral.
+
 O painel **não diz quem entrou no lugar de quem** — o Diário Oficial não publica
 esse vínculo, e apontar um nome ali seria chute, não informação oficial.
 

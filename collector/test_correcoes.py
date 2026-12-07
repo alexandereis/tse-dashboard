@@ -251,6 +251,18 @@ def caso_arquivo_nao_duplica_nem_regrava_a_toa():
     return problemas
 
 
+def caso_renomeacao_nao_e_engolida():
+    """A limpeza de duplicatas da republicação não pode juntar a renomeação com
+    a nomeação desfeita: TRE-DF 148 (desfeita) e 220 (renomeação de Darlan)
+    são dois registros; juntá-los fazia a 220 sumir do painel."""
+    darlan = "Darlan Henrique da Silva Venturelli"
+    regs = [reg("DF", darlan, "2026-06-03", "PORTARIA Nº 148", "u148"),
+            dict(reg("DF", darlan, "2026-08-14", "PORTARIA Nº 220", "u220"), renomeacao=True)]
+    saida, _ = corr.aplicar(regs, [])
+    got = sorted(r["portaria"] for r in saida)
+    return [] if got == ["PORTARIA Nº 148", "PORTARIA Nº 220"] else [f"ficou {got}"]
+
+
 def main():
     ok = True
     casos = (
@@ -273,6 +285,8 @@ def main():
         ("portaria homônima do ano passado não é alcançada",
          caso_ato_do_ano_passado_nao_e_alcancado),
         ("arquivo não duplica nem regrava à toa", caso_arquivo_nao_duplica_nem_regrava_a_toa),
+        ("renomeação não é engolida pela limpeza de duplicatas (TRE-DF 220)",
+         caso_renomeacao_nao_e_engolida),
     )
     for tag, funcao in casos:
         problemas = funcao()

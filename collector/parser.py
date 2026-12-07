@@ -849,9 +849,19 @@ def extrair_nomeados(texto):
     vistos = set()
     texto = _so_leia_se(texto)
     anulados = {sem_acento(a["nome"]) for a in extrair_anulacoes(texto)}
+    trechos = _trechos_de_provimento(texto)
+    # Quem é tornado sem efeito pode ser NOMEADO DE NOVO no mesmo ato: o TRE-DF,
+    # na Portaria 220 (14/08/2026), desfez no Art. 2º a nomeação de Darlan
+    # Henrique da Silva Venturelli (desistência temporária) e o nomeou outra vez
+    # no Art. 8º. A nomeação nova vale se um artigo que NOMEIA cita a pessoa sem
+    # tornar nada sem efeito.
+    renomeados = {ch for ch in anulados
+                  if any(ch in sem_acento(t) and re.search(r"\bnomear\b", sem_acento(t))
+                         and not _RE_ANUL_GATILHO.search(t) for t in trechos)}
+    anulados -= renomeados
     # Junta com quebra de linha, não com espaço: assim um artigo descartado não
     # gruda o fim de um no começo do outro e cria um casamento que não existe.
-    texto = "\n".join(_trechos_de_provimento(texto))
+    texto = "\n".join(trechos)
     candidatos = (_extrair_a(texto) + _extrair_inline(texto) +
                   _extrair_direto(texto) + _extrair_caps(texto) +
                   _extrair_lista(texto) + _extrair_nomecargo(texto) +
@@ -864,3 +874,92 @@ def extrair_nomeados(texto):
         vistos.add(ch)
         out.append(r)
     return out
+
+
+# ---------------------------------------------------------------------------
+# MATÉRIA COM VÁRIOS ATOS — uma portaria por nomeado, todas juntas no DOU
+# ---------------------------------------------------------------------------
+# O TRE-TO publica uma portaria para cada nomeado, todas numa matéria só:
+# "PORTARIA PRES/DG/SGP/COEDE/SEGED Nº 928, DE 1º DE DEZEMBRO DE 2026 … Des.
+# FULANO PORTARIA … Nº 929, DE 1º DE DEZEMBRO DE 2026 …". O título da matéria só
+# traz o primeiro número, e todos os nomeados saíam com ele (Rivaldo Soares do
+# Nascimento é da 929; em 20/07/2026, cinco nomeados de TI das Portarias 372 a
+# 379 saíram todos como 372). Cabeçalho de ato é número + data por extenso, em
+# caixa alta ou mista (o TRE-TO usa as duas: 928/929 e "Portaria … Nº 812, de
+# 20 de outubro de 2026"), seguido da autoridade que assina ("O PRESIDENTE",
+# "A DIRETORA-GERAL"). É a autoridade que separa o cabeçalho da CITAÇÃO de outro
+# ato no texto ("a Portaria de Pessoal nº 504, de 23 de Julho de 2026,
+# publicada no DOU…").
+_RE_CABECALHO_ATO = re.compile(
+    r"\b(PORTARIA|ATO)\b[\w/ .\-–]{0,60}?N[º°O]\.?\s*(\d[\d.]*)\s*,\s*"
+    r"DE\s+\d{1,2}\s*[º°O]?\s+DE\s+[A-ZÇ]+\s+DE\s+\d{4}"
+    r"(?=\s+(?-i:(?:O|A|O\(A\))\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]))", re.IGNORECASE)
+
+
+def atos_da_materia(texto):
+    """[(rótulo, trecho)] de cada ato quando a matéria traz mais de um; [] quando
+    traz um só (aí vale o título da matéria, como sempre)."""
+    cabecalhos = list(_RE_CABECALHO_ATO.finditer(texto or ""))
+    if len(cabecalhos) < 2:
+        return []
+    out = []
+    for i, m in enumerate(cabecalhos):
+        ini = 0 if i == 0 else m.start()
+        fim = cabecalhos[i + 1].start() if i + 1 < len(cabecalhos) else len(texto)
+        out.append((f"{m.group(1).upper()} Nº {m.group(2)}", texto[ini:fim]))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# APROVEITAMENTO — candidato de OUTRO concurso nomeado pela Justiça Eleitoral
+# ---------------------------------------------------------------------------
+# O TRE-MT esgotou a lista do concurso unificado para Técnico de Programação de
+# Sistemas e nomeou, nas Portarias 292 e 293 (07/07/2026), candidatos "do
+# Concurso Público de Provas do Tribunal Regional do Trabalho da 23ª Região".
+# São nomeações de TI de um TRE, mas não do concurso que o painel acompanha.
+# O preâmbulo do ato cita o concurso unificado; quem diz de onde o candidato vem
+# é o artigo que NOMEIA — só ele é lido.
+_RE_CONCURSO_EXTERNO = re.compile(
+    r"concurso\s+p[úu]blico(?:\s+de\s+provas)?(?:\s+e\s+t[íi]tulos)?\s+d[oa]\s+("
+    r"tribunal\s+regional\s+do\s+trabalho\s+d[ao]\s+\d{1,2}\s*[ªa°º]?\s+regi[ãa]o"
+    r"|tribunal\s+regional\s+federal\s+d[ao]\s+\d\s*[ªa°º]?\s+regi[ãa]o"
+    r"|tribunal\s+de\s+justi[çc]a\s+d[oae]s?\s+[^,;.\n]{3,60}"
+    r"|superior\s+tribunal\s+(?!eleitoral)[^,;.\n]{3,40}"
+    r"|tribunal\s+superior\s+do\s+trabalho"
+    r"|minist[ée]rio\s+p[úu]blico\s+[^,;.\n]{3,60})",
+    re.IGNORECASE,
+)
+
+
+def sigla_orgao_externo(nome):
+    """"Tribunal Regional do Trabalho da 23ª Região" -> "TRT-23"; "Tribunal de
+    Justiça do Distrito Federal e dos Territórios" -> "TJDFT". Sem regra
+    conhecida, devolve o nome por extenso."""
+    s = sem_acento(nome)
+    m = re.search(r"tribunal regional do trabalho d[ao] (\d{1,2})", s)
+    if m:
+        return f"TRT-{m.group(1)}"
+    m = re.search(r"tribunal regional federal d[ao] (\d)", s)
+    if m:
+        return f"TRF-{m.group(1)}"
+    if "tribunal de justica" in s and "distrito federal" in s:
+        return "TJDFT"
+    if "tribunal superior do trabalho" in s:
+        return "TST"
+    if "tribunal de justica" in s:
+        for uf, info in ORGAOS.items():
+            if uf != "TSE" and sem_acento(info["rotulo"]) in s:
+                return f"TJ-{uf}"
+    return re.sub(r"\s+", " ", nome or "").strip()
+
+
+def concurso_de_outro_orgao(texto):
+    """Sigla do órgão dono do concurso quando o ato NOMEIA candidato de concurso
+    de outro órgão (aproveitamento); None quando é o concurso unificado."""
+    for trecho in _trechos_por_artigo(texto or ""):
+        if not re.search(r"\bnomear\b", sem_acento(trecho)):
+            continue
+        m = _RE_CONCURSO_EXTERNO.search(trecho)
+        if m:
+            return sigla_orgao_externo(m.group(1))
+    return None

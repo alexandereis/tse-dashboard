@@ -124,12 +124,27 @@ def caso_salvar_sem_novidade_nao_mexe_no_arquivo():
     return problemas
 
 
+def caso_renomeacao_no_dia_da_anulacao():
+    """TRE-DF 220 (14/08/2026): o MESMO ato desfaz a 148 e nomeia de novo. A
+    renomeação tem a data da anulação; só o número a separa da desfeita."""
+    darlan = "Darlan Henrique da Silva Venturelli"
+    regs = [reg("DF", darlan, "2026-06-03", "PORTARIA Nº 148", "Analista Judiciário"),
+            dict(reg("DF", darlan, "2026-08-14", "PORTARIA Nº 220", "Analista Judiciário"),
+                 renomeacao=True)]
+    ficaram, sairam = aplicar_anulacoes(regs, [anul("DF", darlan, "2026-08-14", "148")])
+    got = ([r["portaria"] for r in ficaram], [r["portaria"] for r in sairam])
+    esperado = (["PORTARIA Nº 220"], ["PORTARIA Nº 148"])
+    return [] if got == esperado else [f"em vigor / sem efeito: {got} (esperado {esperado})"]
+
+
 def main():
     ok = True
     for tag, funcao in (("salvar sem novidade nao mexe no arquivo",
                          caso_salvar_sem_novidade_nao_mexe_no_arquivo),
                         ("registro sai marcado com o que aconteceu",
-                         caso_registro_sai_marcado_com_o_que_aconteceu)):
+                         caso_registro_sai_marcado_com_o_que_aconteceu),
+                        ("renomeacao no mesmo dia da anulacao fica (TRE-DF 148 -> 220)",
+                         caso_renomeacao_no_dia_da_anulacao)):
         problemas = funcao()
         if problemas:
             ok = False

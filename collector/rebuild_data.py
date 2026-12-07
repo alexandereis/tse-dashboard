@@ -15,27 +15,22 @@ import json
 import os
 import re
 import sys
-import unicodedata
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import anulacoes as anul
 import correcoes as corr
+# A chave e os totais são os do coletor: a renomeação (mesma pessoa, mesmo
+# cargo, outro ato depois de uma anulação) tem linha própria, e aproveitamento
+# não soma nos totais. Duas regras diferentes aqui e lá fariam a regeneração
+# apagar a renomeação ou mudar os números do painel.
+from collect import chave_registro as chave, totais
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARQ_DADOS = os.path.join(RAIZ, "data", "nomeacoes.json")
 ARQ_SEED = os.path.join(RAIZ, "seed", "seed.json")
 ARQ_ANULACOES = os.path.join(RAIZ, "data", "anulacoes.json")
 ARQ_CORRECOES = os.path.join(RAIZ, "data", "correcoes.json")
-
-
-def sem_acento(t):
-    nfkd = unicodedata.normalize("NFKD", t or "")
-    return "".join(c for c in nfkd if not unicodedata.combining(c)).lower()
-
-
-def chave(r):
-    return (r.get("uf", ""), r.get("cargo", ""), sem_acento(r.get("nome", "")))
 
 
 def data_iso(data_br):
@@ -91,16 +86,15 @@ def main():
 
     saida = {
         "atualizado_em": datetime.now(timezone.utc).isoformat(),
-        "total": len(vigentes),
-        "total_publicado": len(regs),
-        "total_sem_efeito": len(sem_efeito),
+        **totais(vigentes, sem_efeito),
         "registros": regs,
     }
     os.makedirs(os.path.dirname(ARQ_DADOS), exist_ok=True)
     with open(ARQ_DADOS, "w", encoding="utf-8") as f:
         json.dump(saida, f, ensure_ascii=False, indent=2)
-    print(f"data/nomeacoes.json regenerado: {len(vigentes)} em vigor + "
-          f"{len(sem_efeito)} tornadas sem efeito = {len(regs)} "
+    print(f"data/nomeacoes.json regenerado: {saida['total']} em vigor + "
+          f"{saida['total_sem_efeito']} tornadas sem efeito = {saida['total_publicado']} "
+          f"do concurso, + {saida['total_aproveitamento']} de aproveitamento = {len(regs)} "
           f"(seed {len(seed)} + {add} vindos da base/coletor; "
           f"{aplicadas} correção(ões) do DOU aplicada(s)).")
 

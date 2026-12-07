@@ -41,7 +41,8 @@ from config import (
 )
 from parser import (
     limpar_html, sem_acento, identificar_orgao, extrair_nomeados,
-    extrair_anulacoes, ato_de_correcao,
+    extrair_anulacoes, ato_de_correcao, atos_da_materia,
+    concurso_de_outro_orgao, sigla_orgao_externo,
 )
 import anulacoes as anul
 import correcoes as corr
@@ -78,7 +79,71 @@ def carregar_json(caminho, padrao):
 
 
 def chave_registro(reg):
-    return (reg.get("uf", ""), reg.get("cargo", ""), sem_acento(reg.get("nome", "")))
+    chave = (reg.get("uf", ""), reg.get("cargo", ""), sem_acento(reg.get("nome", "")))
+    # A mesma pessoa nomeada DE NOVO para o mesmo cargo, depois de a primeira
+    # nomeação ser tornada sem efeito (TRE-DF, Portaria 220 de 14/08/2026), é
+    # outra nomeação: a linha dela leva o número do ato. Veja somar_novos.
+    if reg.get("renomeacao"):
+        chave += (anul._numero(reg.get("portaria", "")),)
+    return chave
+
+
+def chave_coleta(reg):
+    """Chave para juntar o que a coleta acha: a mesma pessoa no mesmo ato e na
+    mesma edição é um registro só, ainda que lido em duas fontes. Em outro ato
+    pode ser renomeação; em outra edição, a republicação do mesmo ato (TRE-PB
+    312, 24/08 e 16/09), que a detecção de correções precisa ver inteira. Quem
+    decide o que entra na base é somar_novos."""
+    return chave_registro(reg) + (anul._numero(reg.get("portaria", "")), reg.get("data", ""))
+
+
+def _eh_renomeacao(novo, existente, anulacoes):
+    """'novo' é a mesma pessoa e cargo de 'existente', mas em OUTRO ato, publicado
+    depois de uma anulação que desfez justamente o ato de 'existente'? Sem essa
+    anulação no meio, é o mesmo nome visto de novo — não uma segunda nomeação."""
+    alvo = anul._numero(existente.get("portaria", ""))
+    if not alvo or anul._numero(novo.get("portaria", "")) == alvo:
+        return False
+    if (novo.get("data") or "") <= (existente.get("data") or ""):
+        return False
+    nomes = {sem_acento(n) for n in (existente.get("nome"), existente.get("nome_publicado")) if n}
+    return any(a.get("uf") == novo.get("uf") and sem_acento(a.get("nome", "")) in nomes
+               and anul._numero(a.get("portaria_desfeita", "")) == alvo
+               and existente.get("data", "") <= (a.get("data") or "") <= (novo.get("data") or "")
+               for a in anulacoes)
+
+
+def somar_novos(base, novos, anulacoes):
+    """Soma à base (dict por chave_registro) o que o DOU trouxe. Devolve quantos
+    entraram. Vai do mais velho para o mais novo, para a nomeação original estar
+    na base quando a renomeação chegar."""
+    add = 0
+    for reg in sorted(novos, key=lambda r: r.get("data", "")):
+        ch = chave_registro(reg)
+        if ch in base:
+            if not _eh_renomeacao(reg, base[ch], anulacoes):
+                continue
+            reg = dict(reg, renomeacao=True)
+            ch = chave_registro(reg)
+            if ch in base:
+                continue
+        base[ch] = reg
+        add += 1
+    return add
+
+
+def totais(vigentes, sem_efeito):
+    """Totais do concurso. Aproveitamento (outro órgão nomeando candidato do
+    concurso, ou TRE nomeando candidato de outro concurso) fica no arquivo e
+    aparece na lista com o selo, mas não soma — decisão de 07/12/2026."""
+    def conta(lista):
+        return sum(1 for r in lista if not r.get("aproveitamento"))
+    return {
+        "total": conta(vigentes),                              # em vigor
+        "total_publicado": conta(vigentes) + conta(sem_efeito),
+        "total_sem_efeito": conta(sem_efeito),
+        "total_aproveitamento": sum(1 for r in vigentes + sem_efeito if r.get("aproveitamento")),
+    }
 
 
 def data_iso(data_br):
@@ -298,14 +363,31 @@ def processar_portaria(item, dia=None, texto=None):
     if not sigla:
         return [], [], avaliado
 
-    nomeados = extrair_nomeados(texto)
-    desfeitas = extrair_anulacoes(texto) if avaliado else []
+    # Matéria com várias portarias (TRE-TO: uma por nomeado): cada nomeado e cada
+    # anulação saem com o número do PRÓPRIO ato, não com o do título.
+    partes = (atos_da_materia(texto) if avaliado else []) or [(None, texto)]
+    nomeados, desfeitas = [], []
+    for rotulo_ato, trecho in partes:
+        # Aproveitamento de candidato de OUTRO concurso: quem diz é o artigo
+        # que nomeia (TRE-MT 292/293, concurso do TRT-23).
+        origem = concurso_de_outro_orgao(trecho) if avaliado else None
+        nomeados += [(nd, rotulo_ato, origem) for nd in extrair_nomeados(trecho)]
+        if avaliado:
+            desfeitas += [(an, rotulo_ato) for an in extrair_anulacoes(trecho)]
     if not nomeados and not desfeitas:
         return [], [], avaliado
 
     mport = re.search(r"(PORTARIA|ATO)[^\d]*(\d[\d.]*)", titulo, re.IGNORECASE)
     rotulo_portaria = (f"{mport.group(1).upper()} Nº {mport.group(2)}"
                        if mport else (titulo[:45] or "Portaria"))
+
+    # Ato de outro órgão que nomeia candidato do concurso (o TJDFT com a lista
+    # do TRE-DF): fica no TRE da lista, marcado como aproveitamento — aparece na
+    # Lista Completa, mas não entra nos totais (veja totais).
+    outro_orgao = None
+    if hierarquia and not eh_ato_je(item):
+        nivel = [p for p in hierarquia.split("/") if p.strip()]
+        outro_orgao = sigla_orgao_externo(nivel[1] if len(nivel) > 1 else nivel[0])
 
     # O ato corrige outro já publicado (republicação/retificação)? Então estes
     # nomes NÃO são convocação nova: são a mesma, com o nome escrito certo. A
@@ -329,20 +411,24 @@ def processar_portaria(item, dia=None, texto=None):
         data = data_br = ""
 
     registros = []
-    for nd in nomeados:
+    for nd, rotulo_ato, origem in nomeados:
         reg = {
             "uf": sigla, "orgao": info["rotulo"], "cargo": nd["cargo"], "area": "TI",
             "especialidade": nd["especialidade"] or "Tecnologia da Informação",
             "nome": nd["nome"], "classificacao": nd["classificacao"],
             "data": data, "data_br": data_br,
-            "portaria": rotulo_portaria, "url": url, "fonte": "dou",
+            "portaria": rotulo_ato or rotulo_portaria, "url": url, "fonte": "dou",
         }
+        if outro_orgao:
+            reg["aproveitamento"] = {"tipo": "outro_orgao", "orgao": outro_orgao}
+        elif origem:
+            reg["aproveitamento"] = {"tipo": "outro_concurso", "orgao": origem}
         if correcao:
             reg["_correcao"] = correcao
         registros.append(reg)
 
     anuladas = []
-    for an in desfeitas:
+    for an, rotulo_ato in desfeitas:
         anuladas.append({
             "uf": sigla, "nome": an["nome"],
             "portaria_desfeita": an["portaria"],
@@ -351,7 +437,7 @@ def processar_portaria(item, dia=None, texto=None):
             # ato dizia "desistência" com todas as letras.
             "motivo": an.get("motivo", ""),
             "data": data, "data_br": data_br,
-            "ato": rotulo_portaria, "url": url,
+            "ato": rotulo_ato or rotulo_portaria, "url": url,
         })
     return registros, anuladas, avaliado
 
@@ -471,7 +557,7 @@ def escavador_dia(diario_id, dia_iso, limite_paginas=130):
             apos = 0
             regs, anuladas = _registros_pagina_escavador(texto, dia_iso, url)
             for reg in regs:
-                encontrados[chave_registro(reg)] = reg
+                encontrados[chave_coleta(reg)] = reg
             desfeitas += anuladas
         elif achou_je:
             apos += 1
@@ -617,7 +703,7 @@ def _processar_lista(itens, dia, encontrados, desfeitas, vistas, com_texto):
         else:
             regs, anuladas, avaliado = processar_portaria(item, dia)
         for reg in regs:
-            encontrados[chave_registro(reg)] = reg
+            encontrados[chave_coleta(reg)] = reg
         desfeitas += anuladas
         # Só marca como visto o que foi realmente avaliado: se a portaria não
         # abriu, a fase seguinte (e a próxima execução) ainda tem uma chance.
@@ -726,7 +812,7 @@ def coletar_do_dou(hoje=None):
             print(f"   ! Escavador {dia_iso} falhou: {e}")
             regs, anuladas = [], []
         for reg in regs:
-            encontrados[chave_registro(reg)] = reg
+            encontrados[chave_coleta(reg)] = reg
         desfeitas += anuladas
         if regs or anuladas:
             dias_com_dou.add(dia_iso)
@@ -787,14 +873,11 @@ def main():
         print(f"   ! {a}")
     total_corr = corr.salvar(ARQ_CORRECOES, correcoes_conhecidas + novas_corr)
 
-    add = 0
-    for reg in novos:
-        ch = chave_registro(reg)
-        if ch not in base:
-            base[ch] = reg
-            add += 1
-    print(f"\nNovos registros adicionados pelo DOU: {add}")
-    print(f"Correções conhecidas: {total_corr} ({len(novas_corr)} nova(s) nesta execução)")
+    # As anulações entram na conta da soma: sem elas não dá para saber se a
+    # mesma pessoa em outro ato é uma renomeação (veja somar_novos).
+    ja_na_base = set(base)
+    somar_novos(base, novos, anul.carregar(ARQ_ANULACOES) + desfeitas)
+    print(f"\nCorreções conhecidas: {total_corr} ({len(novas_corr)} nova(s) nesta execução)")
 
     # Nomeações tornadas sem efeito: guardadas em arquivo próprio e permanente.
     # Sem essa memória o registro voltaria na execução seguinte — o seed o traz
@@ -815,6 +898,15 @@ def main():
                                          corr.carregar(ARQ_CORRECOES))
     if aplicadas:
         print(f"Correções aplicadas à base: {aplicadas}")
+    # O que entrou de fato, contado depois das correções: elas fundem a
+    # republicação com a nomeação original (TRE-PB 312), que antes aparecia como
+    # nomeação nova toda vez que o ato original era lido de novo.
+    entraram = sorted((r for r in corrigidos if chave_registro(r) not in ja_na_base),
+                      key=lambda r: r.get("data", ""))
+    print(f"Novos registros adicionados pelo DOU: {len(entraram)}")
+    for r in entraram:
+        print(f"   + {r['uf']} — {r['nome']} ({r.get('portaria', '')}, {r.get('data_br', '')})"
+              + (" [renomeação]" if r.get("renomeacao") else ""))
     publicados = sorted(corrigidos,
                         key=lambda r: (r.get("data", ""), r.get("nome", "")),
                         reverse=True)
@@ -833,7 +925,8 @@ def main():
 
     def assinatura(lista):
         campos = ("uf", "cargo", "nome", "data", "data_br", "portaria", "url",
-                  "situacao", "sem_efeito_em", "sem_efeito_motivo")
+                  "situacao", "sem_efeito_em", "sem_efeito_motivo", "aproveitamento",
+                  "renomeacao")
         return sorted("|".join(str(r.get(c, "")) for c in campos) for r in lista)
 
     if assinatura(registros) == assinatura(anterior):
@@ -842,16 +935,19 @@ def main():
 
     saida = {
         "atualizado_em": datetime.now(timezone.utc).isoformat(),
-        "total": len(vigentes),                  # nomeações em vigor
-        "total_publicado": len(registros),       # tudo que já saiu no DOU
-        "total_sem_efeito": len(sem_efeito),
+        # Os totais são do concurso: aproveitamento fica de fora (veja totais).
+        **totais(vigentes, sem_efeito),
         "registros": registros,
     }
     os.makedirs(os.path.dirname(ARQ_DADOS), exist_ok=True)
     with open(ARQ_DADOS, "w", encoding="utf-8") as f:
         json.dump(saida, f, ensure_ascii=False, indent=2)
-    print(f"\nOK! Houve novidade. {len(vigentes)} nomeações em vigor "
-          f"+ {len(sem_efeito)} tornadas sem efeito = {len(registros)} gravadas.")
+    t = saida
+    print(f"\nOK! Houve novidade. {t['total']} nomeações em vigor "
+          f"+ {t['total_sem_efeito']} tornadas sem efeito = {t['total_publicado']} do concurso"
+          + (f" (+ {t['total_aproveitamento']} de aproveitamento, fora dos totais)"
+             if t["total_aproveitamento"] else "")
+          + f"; {len(registros)} gravadas.")
     return _alarme(problemas)
 
 

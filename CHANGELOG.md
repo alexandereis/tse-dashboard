@@ -14,6 +14,126 @@ O número segue o formato **MAIOR.MENOR.CORREÇÃO**:
 
 ---
 
+## [1.21.0] — 2026-12-07
+
+**Conferência com outro painel: portarias trocadas no TRE-TO, uma renomeação
+que faltava e o aproveitamento fora da conta**
+
+Comparando o painel, nomeação por nomeação, com outro painel público do mesmo
+concurso, sobraram quatro tipos de diferença. Cada uma foi conferida no Diário
+Oficial. Em três delas, o erro era do nosso painel.
+
+**1. Número de portaria errado em sete nomeações do TRE-TO.** O TRE-TO publica
+uma portaria para cada nomeado, todas juntas numa matéria só do Diário. O
+título da matéria traz só o número da primeira, e todos os nomeados saíam com
+ele. Corrigidas, conferindo no Diário (as de julho nas páginas da edição, porque
+o INLabs não guarda mais julho):
+
+- 20/07 — Luis Henrique Carrara (Portaria 373, não 372), Antônia Silva de Sousa
+  (374), Davi Gonçalves Simões (378) e Juscelino Teixeira da Silva Júnior (379).
+  Matheus Felipe Tomadão Michels é mesmo da 372;
+- 27/07 — Evair de Jesus Silva Cunha (411, não 410);
+- 28/10 — André Borba Netto Assis (813, não 812; a 812 é a que torna sem efeito
+  a nomeação de Arnaldo Coelho Teixeira Júnior);
+- 03/12 — Rivaldo Soares do Nascimento (929, não 928).
+
+Agora o coletor separa as portarias de uma mesma matéria pelo cabeçalho de
+cada uma ("PORTARIA … Nº 929, DE 1º DE DEZEMBRO DE 2026", em caixa alta ou
+não, seguido da autoridade que assina). Cada nomeado e cada anulação saem com
+o número do próprio ato. Portaria citada no meio do texto não abre um ato
+novo.
+
+**2. Uma renomeação que faltava — TRE-DF, Portaria 220 (14/08/2026).** Darlan
+Henrique da Silva Venturelli foi nomeado Analista de TI pela Portaria 148
+(03/06) e pediu desistência temporária. A Portaria 220 torna sem efeito a 148
+(Art. 2º) e, seis artigos depois, o nomeia de novo (Art. 8º). O parser via o "tornar
+sem efeito" e descartava o nome no ato inteiro. A base, que guardava uma linha
+por pessoa e cargo em cada tribunal, também não tinha lugar para uma segunda
+nomeação da mesma pessoa. Agora as duas portarias aparecem. A 220 entra **já
+como sem efeito**: o TRE-DF a desfez pela Portaria 277 (14/10), por nova
+desistência, e essa anulação já estava no arquivo, esperando a nomeação que ela
+desfaz. A renomeação só ganha linha própria quando há, entre as duas
+nomeações, uma anulação do primeiro ato. A mesma pessoa lida de novo no mesmo
+ato continua sendo um registro só.
+
+Na varredura da 1.20.0, a Portaria 220 apareceu como suspeita e foi dada como
+inofensiva. Estava errado. A varredura agora acusa esse caso: quem está na
+base só com nomeações desfeitas e aparece num ato novo conta como nomeação que
+falta.
+
+**3. Aproveitamento sai da conta.** Oito nomeações não são do concurso
+unificado feitas por um tribunal eleitoral:
+
+- **TJDFT, 14/10 (Portarias GPR 651, 652 e 653)** — seis candidatos da lista do
+  TRE-DF nomeados Técnico, Programação de Sistemas, para o quadro do próprio
+  TJDFT: Gustavo Pedro Lima de Faria, Alyne do Nascimento Silva, Bruno Eric de
+  Almeida Santana, Mateus de Souza Pequeno Furtado de Mendonça, Daniel Primo de
+  Melo e Mariana Aparecida Pereira;
+- **TRE-MT, 07/07 (Portarias 292 e 293)** — Everson Antonio da Silva e Leno
+  Grazianny Fragoso de Moraes, Técnico, Programação de Sistemas, candidatos do
+  **concurso do TRT-23**, aproveitados pelo TRE-MT. (Leno também foi nomeado
+  Analista de TI pelo TRE-MT em 01/12, pelo concurso unificado; essa nomeação
+  conta normalmente.)
+
+Até a 1.20.0 elas contavam (as do TJDFT, no TRE-DF). Agora aparecem na Lista
+Completa com o selo **aproveitamento** e no CSV, numa coluna própria, mas
+ficam fora de todos os números, do mapa, dos gráficos, dos cards por estado e
+das convocações do dia. O outro painel não lista nenhuma delas. O coletor marca
+o aproveitamento sozinho: ato de órgão fora da Justiça Eleitoral que nomeia
+candidato do concurso vira "aproveitamento · TJDFT". Ato de TRE que nomeia
+candidato "classificado … no Concurso Público … do Tribunal Regional do
+Trabalho da 23ª Região" vira "aproveitamento · concurso TRT-23".
+
+**4. Erro do outro painel:** Teo Milanez Brandão (TRE-SP, Portaria 209 de 2025)
+aparece lá como "Brandãoo". Aqui nada muda.
+
+**Resultado:** as **375 publicações do concurso** batem nos dois painéis,
+nomeação por nomeação, com a mesma data e o mesmo número de portaria. As
+únicas diferenças restantes são as 8 de aproveitamento, que o outro painel não
+lista, e a grafia do Teo.
+
+**Também nesta versão**
+- O JSON ganha `total_aproveitamento`. `total`, `total_publicado` e
+  `total_sem_efeito` passam a contar só o concurso.
+- O log do coletor diz **quem** entrou, depois de aplicar as correções do DOU.
+  Antes, a republicação do TRE-PB 312 aparecia como "novo registro" toda vez
+  que o ato original era lido de novo.
+- Com a janela longa de recuperação (que alcança o ato original e a
+  republicação), a coleta deixava um apagar o outro. A conferência de correções
+  então acusava, por engano, que a republicação da Portaria 312 do TRE-PB "não
+  traz mais" dois nomeados. Os dados não eram afetados, mas o alarme era
+  falso. Agora a coleta só junta o mesmo nome no mesmo ato **e** na mesma
+  edição.
+- `rebuild_data.py` usa a mesma chave e os mesmos totais do coletor. Com regras
+  diferentes, a regeneração apagaria a renomeação ou mudaria os números.
+
+**Dados**
+- **329 em vigor, 375 publicadas, 46 sem efeito**, mais 8 de aproveitamento
+  fora da conta (antes: 337 / 382 / 45, com o aproveitamento dentro). TRE-DF
+  passa de 18 para 12 em vigor e TRE-MT, de 7 para 5.
+- Seed: 7 portarias corrigidas, 8 marcas de aproveitamento e a Portaria 220 do
+  TRE-DF (382 → 383 registros).
+- Coletor rodado localmente com a janela de 120 dias (para alcançar 14/08) e
+  com a de 10. Da segunda execução em diante, a resposta é "Nenhuma
+  novidade". O `rebuild_data.py` reproduz o mesmo arquivo.
+- Testes: `test_coletor.py` 4 → 10 casos (portarias de uma mesma matéria,
+  renomeação no ato que desfaz, base que guarda a renomeação sem duplicar,
+  original e republicação separados na coleta, marcação do aproveitamento e
+  totais), `test_parser.py` 43 → 46,
+  `test_correcoes.py` 12 → 13, `test_aplicar_anulacoes.py` 9 → 10 e
+  `test_auditoria.py` 5 → 6. Cada teste de correção foi visto falhar com a
+  correção desligada. O de `test_aplicar_anulacoes.py` protege o que já estava
+  certo: a anulação da 148 não atinge a 220, publicada no mesmo dia.
+- **Coletor antigo × novo, ato a ato, nos 1.206 atos do acervo do INLabs** (10/08
+  a 04/12): só mudaram os atos citados acima (TRE-DF 220, TJDFT 651, 652 e 653,
+  TRE-TO 812/813 e 928/929). Nenhuma nomeação perdida e nenhuma anulação
+  alterada.
+- **Varredura de 10/08 a 07/12 pelo INLabs**, com o parser e a base desta
+  versão: 81 dias úteis, 1.217 atos da Justiça Eleitoral, 125 nomeados de TI e
+  53 anulações lidos. **Zero nomeado fora da base, zero anulação fora do
+  arquivo e zero ato suspeito.** A Portaria 220 do TRE-DF, que sobrava na
+  1.20.0, deixou de aparecer.
+
 ## [1.20.0] — 2026-12-07
 
 **O painel ficou parado de 24/11 a 07/12 — o site do Diário Oficial saiu do ar
