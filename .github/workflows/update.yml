@@ -12,7 +12,12 @@ on:
     # Em UTC isso é das 03:00 às 13:00.
     - cron: "*/30 3-12 * * *"   # 00:00, 00:30 … 09:30 BRT (a cada 30 min)
     - cron: "0 13 * * *"        # 10:00 BRT (fecha a janela, inclusive)
-  workflow_dispatch: {}   # permite rodar manualmente pelo botão "Run workflow"
+  workflow_dispatch:      # permite rodar manualmente pelo botão "Run workflow"
+    inputs:
+      dias:
+        description: "Quantos dias para trás ler (padrão 10; depois de uma queda da fonte, até 120)"
+        default: "10"
+        required: false
 
 # Permite que o robô grave (commit) o JSON atualizado de volta no repositório.
 permissions:
@@ -25,6 +30,7 @@ concurrency:
 jobs:
   coletar:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - name: Baixar o código do repositório
         uses: actions/checkout@v4
@@ -37,8 +43,30 @@ jobs:
       - name: Instalar dependências
         run: pip install -r collector/requirements.txt
 
+      # Os ZIPs do INLabs de dias encerrados não mudam: guardar entre as
+      # execuções evita baixar de novo a mesma edição.
+      - name: Restaurar o cache do INLabs
+        uses: actions/cache@v4
+        with:
+          path: collector/.inlabs
+          key: inlabs-${{ github.run_id }}
+          restore-keys: inlabs-
+
+      # Código 3 = nenhuma fonte trouxe os últimos dias úteis (ou a credencial
+      # do INLabs falhou). Os dados que vieram são commitados mesmo assim e o
+      # job falha no último passo — o GitHub avisa por e-mail. A partir de
+      # 23/11/2026 o portal do DOU saiu do ar e o job passou duas semanas verde
+      # sem ler nada.
       - name: Rodar o coletor
-        run: python collector/collect.py
+        id: coletor
+        env:
+          INLABS_EMAIL: ${{ secrets.INLABS_EMAIL }}
+          INLABS_SENHA: ${{ secrets.INLABS_SENHA }}
+          COLETOR_DIAS: ${{ github.event.inputs.dias || '10' }}
+        run: |
+          set +e
+          python collector/collect.py
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
 
       - name: Commitar os dados se houve mudança
         run: |
@@ -56,3 +84,9 @@ jobs:
             git push
             echo "Dados atualizados e enviados!"
           fi
+
+      - name: Falhar se o coletor ficou sem fonte
+        if: steps.coletor.outputs.rc != '0'
+        run: |
+          echo "O coletor terminou com código ${{ steps.coletor.outputs.rc }}: veja o ALARME no passo 'Rodar o coletor'."
+          exit 1

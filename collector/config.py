@@ -6,6 +6,8 @@ Aqui ficam todas as "regras" que o robô usa para buscar e classificar as
 nomeações. Você pode ajustar livremente sem mexer no resto do código.
 """
 
+import os
+
 # ---------------------------------------------------------------------------
 # 1) ÓRGÃOS DA JUSTIÇA ELEITORAL (TSE + 27 TREs)
 #    O nome aqui é exatamente como aparece no DOU (campo "hierarchyStr"/cabeçalho).
@@ -96,7 +98,10 @@ MAX_PAGINAS = 8
 # Quantos dias (edições) para trás o coletor varre a cada execução. O seed já
 # cobre todo o histórico e ele roda ~10x/dia, então uma janela curta basta e
 # mantém cada execução rápida (cabe entre os horários sem empilhar).
-DIAS_RETROATIVOS = 10
+# Depois de uma queda da fonte, alargue só naquela execução com a variável
+# COLETOR_DIAS (no GitHub: "Run workflow" com o campo "dias") — o INLabs guarda
+# 120 dias. Foi o que recuperou as nomeações de 23/11 a 07/12/2026.
+DIAS_RETROATIVOS = int(os.environ.get("COLETOR_DIAS") or 10)
 
 # User-Agent "de navegador" — o in.gov.br responde melhor assim.
 USER_AGENT = (

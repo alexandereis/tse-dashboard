@@ -4,7 +4,8 @@ VARREDURA — reabre as edições do DOU, dia a dia, e compara com o painel.
 
 É a rede de segurança do coletor: ele só sabe o que o parser devolve, e um
 formato novo faz a nomeação sumir em silêncio. A varredura reabre os atos da
-Justiça Eleitoral de um período com o parser ATUAL e aponta:
+Justiça Eleitoral de um período com o parser ATUAL (pelo INLabs; pelo portal
+in.gov.br quando o INLabs não tem o dia) e aponta:
 
   * nomeado de TI que o painel não tem       -> revisão humana (pode ser
     retificação de grafia do DOU; a base segue a versão corrigida)
@@ -23,7 +24,8 @@ Uso:
   python collector/varredura.py --reiniciar           # ignora o progresso salvo
 
 Código de saída: 1 se sobrou algo para revisão humana (nomeado fora da base ou
-ato suspeito), 0 se o período bate com o painel. É o que faz o workflow mensal
+ato suspeito) ou se NENHUM dia do período pôde ser lido; 0 se o período bate
+com o painel. É o que faz o workflow mensal
 avisar por e-mail.
 """
 import argparse
@@ -94,7 +96,8 @@ def varrer(desde, ate, pasta=PASTA, base=None, pausa_ato=0.8, pausa_dia=2.0):
                 s = {"uf": r["sigla"], "titulo": r["titulo"], "url": r["url"], "data": iso}
                 print(f"   >>> SUSPEITO (nomear + TI e zero nomeados): {s['uf']} {s['titulo']} {s['url']}", flush=True)
                 estado["suspeitos"].append(s)
-            time.sleep(pausa_ato)
+            if "texto" not in item:       # portal: um GET por ato, com pausa
+                time.sleep(pausa_ato)
         estado["progresso"][iso] = {"atos_je": len(je), "nomeados": n_nom, "anulacoes": n_anul, "falhas": n_falha}
         print(f"{iso}: {len(je)} atos da JE, {n_nom} nomeados de TI, {n_anul} anulações, "
               f"{n_falha} falha(s) de download", flush=True)
@@ -146,10 +149,21 @@ def main(argv=None):
         else:
             print("   (todas já estavam no arquivo)", flush=True)
 
+    # Período com dia útil e nenhum dia lido não é "bate com o painel": é a
+    # varredura cega. Foi assim que a de 02/12/2026 passou verde com o portal
+    # do DOU fora do ar desde 23/11.
+    uteis = [desde + timedelta(days=i) for i in range((ate - desde).days + 1)]
+    uteis = [d for d in uteis if d.weekday() < 5]
+    cega = bool(uteis) and not any(d.isoformat() in p for d in uteis)
+    if cega:
+        print(f"\n>>> NENHUM dia do período foi lido (INLabs e in.gov.br sem resposta)"
+              + (f" — {collect.erro_inlabs()}" if collect.erro_inlabs() else "")
+              + ". A varredura não conferiu nada.", flush=True)
+
     pendentes = estado["nomeados"] or estado["suspeitos"]
     if pendentes:
         print("\nHá itens para revisão humana (nomeado fora da base ou ato suspeito) — veja acima.", flush=True)
-    return 1 if pendentes else 0
+    return 1 if (pendentes or cega) else 0
 
 
 if __name__ == "__main__":

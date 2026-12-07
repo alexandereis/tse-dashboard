@@ -14,6 +14,134 @@ O número segue o formato **MAIOR.MENOR.CORREÇÃO**:
 
 ---
 
+## [1.20.0] — 2026-12-07
+
+**O painel ficou parado de 24/11 a 07/12 — o site do Diário Oficial saiu do ar
+e o robô não avisou ninguém**
+
+**O que aconteceu.** Desde 23/11/2026 (a edição daquele dia ainda foi lida de
+manhã) o portal do Diário Oficial da União (www.in.gov.br) responde "Não foi
+possível encontrar a página solicitada" para tudo — a edição do dia, a busca e
+a página de cada portaria. A própria Imprensa Nacional pôs no site dela o aviso
+"Busca do DOU em manutenção temporária". O robô do painel lia o Diário **só**
+por esse portal (e, de reserva, pelo Escavador, que também passou a recusar o
+acesso). Nas duas semanas seguintes ele rodou 34 vezes, não conseguiu ler
+nenhuma edição, anotou "edição indisponível (pulando)" e terminou cada execução
+como **sucesso**. Nada de novo entrou no painel e ninguém foi avisado — nem
+pela varredura mensal de 02/12, que também passou "verde" sem ter lido um único
+dia.
+
+**O que mudou.**
+
+- **Nova fonte principal: o INLabs**, o canal oficial de dados abertos do DOU,
+  mantido pela própria Imprensa Nacional para quem processa o Diário de forma
+  automática. Ele entrega, por dia, um arquivo com o texto **integral** de cada
+  ato da Seção 2 (inclusive as edições extras) e guarda os últimos 120 dias.
+  Continua no ar com o portal fora. O acesso usa uma conta gratuita, guardada
+  nos segredos do repositório (`INLABS_EMAIL` e `INLABS_SENHA`); localmente, no
+  `.env`, que não vai para o Git. O portal e o Escavador seguem como reserva,
+  para quando voltarem.
+- **Ficar sem fonte agora é erro, não "nenhuma novidade".** Se nenhum dos
+  últimos 3 dias úteis puder ser lido, se os dias lidos vierem sem nenhum ato da
+  Justiça Eleitoral (sinal de que a fonte mudou de formato) ou se o acesso ao
+  INLabs for recusado, a execução termina em **vermelho** e o GitHub manda
+  e-mail. O que tiver sido lido é gravado antes. A varredura mensal também falha
+  quando não consegue ler nenhum dia.
+- **Recuperação depois de queda:** o botão "Run workflow" ganhou o campo
+  **dias** (padrão 10, até os 120 que o INLabs guarda). Foi assim que as duas
+  semanas perdidas foram lidas de uma vez.
+- **Aproveitamento por outro tribunal continua contando.** Quando outro órgão
+  nomeia candidato da lista de um TRE (o TJDFT fez isso com a lista do TRE-DF
+  em 14/10), a nomeação conta para o TRE da lista, como já acontecia pela busca
+  do portal. O INLabs entrega o Diário inteiro, então o coletor separa, além dos
+  atos da Justiça Eleitoral, os que citam o Concurso Público Unificado da
+  Justiça Eleitoral.
+- O link "ver no DOU" das nomeações novas abre a **página do Diário** no
+  visualizador oficial da Imprensa Nacional (pesquisa.in.gov.br), que está no
+  ar. Os links antigos apontam para o portal e voltam a funcionar quando ele
+  voltar.
+
+**O parser aprendeu quatro formatos**, todos achados na conferência dos dias
+recuperados:
+
+- **TRE-PB, Portaria 416 (30/11/2026, republicada em 02/12)** — nove nomeados
+  em itens "I.NOME, …, para exercer o cargo de …", cada um com o próprio
+  cargo. O II, **Kelson Sarmento Duarte**, é Analista de TI. O parser não lia
+  lista em algarismos romanos sem a forma "o candidato", e o ato saía com zero
+  nomeados. (Kelson já estava no painel como Técnico, pela Portaria 62 de
+  fevereiro; agora aparece também a nomeação para Analista.)
+- **TJDFT, Portaria GPR 651 (14/10/2026)** — quatro candidatos da lista do
+  TRE-DF nomeados Técnico, Programação de Sistemas, numa lista "I - Nome; II -
+  Nome; …" com o cargo escrito uma vez, antes dos nomes. **Estavam fora do
+  painel desde 14/10**, antes da queda — as Portarias 652 e 653, do mesmo dia e
+  em outro formato, tinham entrado. A lista só vale dentro de um artigo que diz
+  "nomear" antes do item I, com a numeração em sequência, e o item que traz o
+  próprio cargo nunca herda o do começo do artigo (há caso de teste para uma
+  lista de lotação de servidores de TI, que não pode virar nomeação).
+- **TRE-AC, Portaria 410 (30/11/2026)** — tabela "NOME | CARGO | ORIGEM DO
+  CARGO" com Contabilidade e TI no mesmo ato. A coluna "Cargo criado pela
+  Lei…" grudava na especialidade ("Tecnologia da Informação Cargo criado pela
+  Le") e "Tecnologia da Informação" virava **um nomeado a mais**. Nome de
+  especialidade não passa mais por nome de gente, e a especialidade para antes
+  da coluna seguinte.
+- **TRE-RO, Portarias 1.040 e 1.041 (26/11/2026)** — "Tecnologia da
+  Informação**—** Classe A": o travessão ficava grudado na especialidade.
+
+A especialidade também deixa de guardar o rótulo ("Especialidade Programação de
+Sistemas") e os dois-pontos do fim ("Programação de Sistemas:"), que dividiam a
+mesma especialidade em duas no CSV. Nove registros antigos (TRE-TO ×6, TRE-SE,
+TRE-ES e TRE-MA) saíram corrigidos.
+
+**Dados**
+- **337 em vigor, 382 publicadas, 45 sem efeito** (antes: 323 / 367 / 44).
+- **11 nomeações do período parado**:
+  - TRE-RO, 26/11 — Caio Henrique de Oliveira Botelho (2º) e Rodrigo Avelino
+    Araujo (3º), Analista TI (Portarias 1.040 e 1.041);
+  - TRE-AC, 30/11 — Diego Oliveira de Lemos e Antonio Fabio Feitoza de Souza,
+    Analista TI (Portaria 410);
+  - TRE-PB, 30/11 — Kelson Sarmento Duarte (3º), Analista TI (Portaria 416);
+  - TSE, 30/11 — Elvis Castro Tavares da Silva, Analista TI (Portaria 778);
+  - TRE-MT, 01/12 — Leno Grazianny Fragoso de Moraes (2º) e Rafael Muzzi da
+    Silva (6º), Analista TI (Portarias 486 e 487);
+  - TRE-SC, 01/12 — Leonardo Vilain Martins, Técnico, Programação de Sistemas
+    (Portaria 200);
+  - TRE-TO, 03/12 — Rivaldo Soares do Nascimento e Pablo Correa Costa,
+    Analista TI (Portaria 928).
+- **4 nomeações que faltavam desde 14/10** — TJDFT, Portaria GPR 651: Gustavo
+  Pedro Lima de Faria, Alyne do Nascimento Silva, Bruno Eric de Almeida Santana
+  e Mateus de Souza Pequeno Furtado de Mendonça, Técnico, Programação de
+  Sistemas, contados no TRE-DF como as Portarias 652 e 653.
+- **5 anulações novas no arquivo (134 no total).** Uma atinge o painel:
+  **Lucas Natan de Almeida Melo** (TRE-CE, nomeado pela Portaria 830 em 16/10)
+  teve a nomeação tornada sem efeito em 27/11 por não tomar posse no prazo
+  (Portaria 923). As outras quatro (TRE-RS ×2 e TRE-MG, Área Judiciária;
+  TRE-GO, Técnico da Área Administrativa) são de cargos fora de TI e ficam só no
+  arquivo.
+- Seed sincronizado com a base: 50 registros (21/09 a 03/12) que só estavam na
+  base entraram no seed (332 → 382), e as nove especialidades acima saíram
+  limpas.
+- Coletor rodado localmente duas vezes, com janela de 60 dias (para alcançar
+  14/10) e de 10: a segunda responde "Nenhuma novidade".
+- Testes: novo `test_inlabs.py` com 14 casos (leitura do XML, ato publicado em
+  várias partes, edição extra, sessão expirada, credencial ausente ou recusada,
+  cache, alarme de cobertura e a coleta inteira com o portal fora do ar);
+  `test_parser.py` com os quatro formatos novos, a lista que não é nomeação e a
+  checagem da especialidade.
+- **A fonte nova foi conferida contra a antiga.** As 70 edições de 10/08 a 22/11,
+  que o painel tinha lido pelo portal antes da queda, foram relidas pelo INLabs:
+  mesmo número de atos da Justiça Eleitoral por dia, **100 de 100 nomeações** e
+  **48 de 48 anulações** da base achadas de novo.
+- **Parser antigo × novo, ato a ato, nos 1.206 atos do acervo do INLabs** (118
+  arquivos, 10/08 a 04/12): só mudaram os sete atos citados acima (PB 416 nas
+  duas publicações, TJDFT 651, AC 410, RO 1.040 e 1.041 e a especialidade do
+  TRE-MA, Ato 86). Nenhuma leitura perdida.
+- **Varredura final de 10/08 a 07/12 pelo INLabs**, com o parser e a base
+  desta versão: 81 dias úteis, 1.217 atos da Justiça Eleitoral, 124 nomeados
+  de TI e 53 anulações lidos — **zero nomeado fora da base e zero anulação
+  fora do arquivo**. Sobra um único ato suspeito, a Portaria 220 do TRE-DF
+  (14/08), já conhecido e conferido: não esconde nomeação de TI. Os dias sem
+  edição foram os feriados de 07/09, 12/10, 30/10, 02/11 e 20/11.
+
 ## [1.19.0] — 2026-09-18
 
 **Seis nomeações de TI que o painel não mostrava — e a republicação do DOU

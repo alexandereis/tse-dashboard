@@ -45,7 +45,10 @@ def main(argv=None):
     collect.aquecer()
     je = aud.atos_je_do_dia(dia)
     if je is None:
-        print(f"{dia:%d/%m/%Y}: edição indisponível no in.gov.br (tente de novo mais tarde).")
+        print(f"{dia:%d/%m/%Y}: edição indisponível no INLabs e no in.gov.br "
+              f"(tente de novo mais tarde).")
+        if collect.erro_inlabs():
+            print(f"   ! {collect.erro_inlabs()}")
         return 2
     print(f"{dia:%d/%m/%Y}: {len(je)} ato(s) da Justiça Eleitoral na Seção 2\n")
     if args.salvar:
@@ -81,7 +84,8 @@ def main(argv=None):
             nome = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{i:02d}_{r['sigla'] or 'XX'}_{r['titulo'][:50]}") + ".txt"
             with open(os.path.join(args.salvar, nome), "w", encoding="utf-8") as f:
                 f.write(f"{r['titulo']}\n{r['url']}\n\n{r['texto']}\n")
-        time.sleep(0.5)
+        if "texto" not in item:           # portal: um GET por ato, com pausa
+            time.sleep(0.5)
 
     print()
     if not pendencias:

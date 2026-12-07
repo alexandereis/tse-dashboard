@@ -18,6 +18,7 @@ Em todos, um filtro de "nome válido" descarta trechos que não são nome de
 pessoa (ex.: o servidor anterior cujo cargo ficou vago).
 """
 
+import itertools
 import re
 import unicodedata
 
@@ -118,7 +119,11 @@ _BAD = set((
     "especialidade efetivo razao virtude habilitacao concurso publico nacional "
     "unificado justica eleitoral provimento vagas vaga deste neste exercer "
     "exercerem caracter ordem classificacao lei art artigo inciso superior "
-    "regional portaria ato fundamento atividade origem convocacao"
+    "regional portaria ato fundamento atividade origem convocacao "
+    # Nome de especialidade não é nome de gente. Na tabela do TRE-AC (Portaria
+    # 410, 30/11/2026) "…Especialidade Tecnologia da Informação Cargo criado
+    # pela Lei" fez "Tecnologia da Informação" virar um nomeado.
+    "tecnologia informacao programacao sistemas analise desenvolvimento"
 ).split())
 
 
@@ -168,10 +173,15 @@ def _trim_nome(bruto):
 
 def _limpar_esp(esp):
     esp = re.sub(r"\s+", " ", esp).strip()
-    esp = re.sub(r"^em\s+", "", esp, flags=re.IGNORECASE)   # "Especialidade EM X" -> "X"
-    # corta sufixos que às vezes "colam" no fim da especialidade
-    esp = re.sub(r"\s+(classe|padr[ãa]o|n[isí]|do quadro|para integrar|ordem|nome|origem).*$", "",
-                 esp, flags=re.IGNORECASE).strip(" ,-–")
+    # "Especialidade EM X" -> "X"; o rótulo também não faz parte do valor
+    # ("Especialidade: Programação de Sistemas" ficou assim em registros antigos)
+    esp = re.sub(r"^(?:especialidade\s*:?\s*)?(?:em\s+)?", "", esp, flags=re.IGNORECASE)
+    # corta sufixos que às vezes "colam" no fim da especialidade — inclusive a
+    # coluna "Cargo criado pela Lei" de tabela (TRE-AC 410) e o travessão
+    # colado ("Tecnologia da Informação— Classe A", TRE-RO 1.040)
+    esp = re.sub(r"[\s—–-]+(classe|padr[ãa]o|n[isí]|do quadro|para integrar|ordem|nome|origem"
+                 r"|cargo\s+criado|criad[oa]s?\s+pel).*$", "",
+                 esp, flags=re.IGNORECASE).strip(" ,:-–—")
     # Alguns tribunais escrevem o cargo inteiro em CAIXA ALTA ("ESPECIALIDADE EM
     # PROGRAMAÇÃO DE SISTEMAS", TRE-PA). Guardar assim faria a mesma
     # especialidade virar duas na exportação do painel.
@@ -446,6 +456,76 @@ def _extrair_romano(texto):
         if not b or not b[2] or not _nome_valido(m.group(2)):
             continue
         out.append(_registro(m.group(2), 0, b[0], b[1] or "Tecnologia da Informação"))
+    return out
+
+
+# --- Família 8: "Nomear … :" seguido de itens numerados em romanos, sem a forma
+#     "o candidato" e sem o "em vaga" da família 6. Dois jeitos no DOU:
+#       * cada item traz o PRÓPRIO cargo — "I.ROBERTO …, para exercer o cargo de
+#         Analista Judiciário - Área Judiciária …; II.KELSON SARMENTO DUARTE, …
+#         Área Apoio Especializado - Tecnologia da Informação" (TRE-PB, Portaria
+#         416, 30/11/2026: um só dos nove itens era de TI);
+#       * o cargo vem UMA vez antes da lista — "para o cargo efetivo de Técnico
+#         Judiciário, …, Especialidade Programação de Sistemas, … deste Órgão:
+#         I - Gustavo Pedro Lima de Faria; II - …; e IV - …" (TJDFT, Portaria GPR
+#         651, 14/10/2026, candidatos do TRE-DF).
+#     Nenhuma das duas era lida: a nomeação sumia em silêncio.
+#     Salvaguardas: só vale dentro de um artigo que diz "nomear" ANTES do item I;
+#     os marcadores têm de formar a sequência I, II, III… (um "inciso I" solto
+#     não abre lista); e o item que tem cargo próprio nunca herda o do caput.
+_RE_MARCA_ROMANA = re.compile(r"(?<![A-Za-zÀ-ú])([IVXL]{1,5})\s*[.\-–)]\s*(?=[A-ZÀ-Ú])")
+_RE_NOME_DO_ITEM = re.compile(r"\s*([A-ZÀ-Ú][^,;.\n]{3,70}?)\s*(?:[,;.]|$)")
+_RE_CARGO_SOLTO = re.compile(r"(analista|t[ée]cnico)\s+judici[áa]rio", re.IGNORECASE)
+_RE_CARGOESP = re.compile(_CARGOESP, re.IGNORECASE)
+_VALOR_ROMANO = {"I": 1, "V": 5, "X": 10, "L": 50}
+
+
+def _romano(s):
+    total = 0
+    for i, c in enumerate(s):
+        v = _VALOR_ROMANO[c]
+        total += -v if i + 1 < len(s) and _VALOR_ROMANO[s[i + 1]] > v else v
+    return total
+
+
+def _extrair_itens_romanos(texto):
+    out = []
+    for artigo in texto.split("\n"):
+        marcas, esperado = [], 1
+        for m in _RE_MARCA_ROMANA.finditer(artigo):
+            if _romano(m.group(1)) == esperado:
+                marcas.append(m)
+                esperado += 1
+        if not marcas:
+            continue
+        caput = artigo[:marcas[0].start()]
+        if not re.search(r"\bnomear\b", caput, re.IGNORECASE):
+            continue
+        do_caput = list(_RE_CARGOESP.finditer(caput))
+        do_caput = do_caput[-1] if do_caput else None
+        for i, m in enumerate(marcas):
+            fim = marcas[i + 1].start() if i + 1 < len(marcas) else len(artigo)
+            item = artigo[m.end():fim]
+            mn = _RE_NOME_DO_ITEM.match(item)
+            if not mn:
+                continue
+            nome = mn.group(1)
+            # Nome em CAIXA ALTA termina onde a caixa alta termina: "I - DIEGO
+            # AQUINO DE SOUSA Cargo: Técnico…" (TRE-AM 1.090) não tem vírgula.
+            toks = nome.split()
+            if toks[0].isupper():
+                nome = " ".join(itertools.takewhile(str.isupper, toks))
+            if not _nome_valido(nome):
+                continue
+            if _RE_CARGO_SOLTO.search(item):
+                ce = _RE_CARGOESP.search(item)      # cargo próprio: só ele vale
+            else:
+                ce = do_caput
+            if not ce or not eh_ti(ce.group(2)):
+                continue
+            pos = m.end() + mn.start(1)
+            out.append(_registro(nome, _classif_perto(artigo, pos),
+                                  ce.group(1), ce.group(2)))
     return out
 
 
@@ -776,7 +856,7 @@ def extrair_nomeados(texto):
                   _extrair_direto(texto) + _extrair_caps(texto) +
                   _extrair_lista(texto) + _extrair_nomecargo(texto) +
                   _extrair_romano(texto) + _extrair_alinea(texto) +
-                  _extrair_b(texto))
+                  _extrair_b(texto) + _extrair_itens_romanos(texto))
     for r in candidatos:
         ch = sem_acento(r["nome"])
         if not ch or ch in vistos or ch in anulados:

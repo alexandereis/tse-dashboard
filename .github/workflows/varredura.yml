@@ -6,6 +6,7 @@ name: Varredura mensal do DOU (rede de segurança do coletor)
 #   * anulação que o arquivo não tem  -> entra no data/anulacoes.json e é commitada
 #   * nomeado fora da base ou ato suspeito -> o job FALHA, e o GitHub avisa por
 #     e-mail; é revisão humana (pode ser retificação de grafia do DOU)
+#   * nenhum dia do período lido (INLabs e portal fora) -> o job FALHA também
 on:
   schedule:
     - cron: "0 14 1 * *"   # dia 1 de cada mês, 11:00 de Brasília (fora da janela do coletor)
@@ -40,8 +41,18 @@ jobs:
       - name: Instalar dependências
         run: pip install -r collector/requirements.txt
 
+      - name: Restaurar o cache do INLabs
+        uses: actions/cache@v4
+        with:
+          path: collector/.inlabs
+          key: inlabs-varredura-${{ github.run_id }}
+          restore-keys: inlabs-
+
       - name: Varrer o DOU e incorporar anulações
         id: varredura
+        env:
+          INLABS_EMAIL: ${{ secrets.INLABS_EMAIL }}
+          INLABS_SENHA: ${{ secrets.INLABS_SENHA }}
         run: |
           set +e
           python collector/varredura.py --dias "${{ github.event.inputs.dias || '45' }}" --incorporar 2>&1 | tee varredura.log
@@ -80,5 +91,5 @@ jobs:
       - name: Falhar se sobrou revisão humana
         if: steps.varredura.outputs.rc != '0'
         run: |
-          echo "A varredura encontrou nomeado fora da base ou ato suspeito. Veja o resumo do job."
+          echo "A varredura encontrou nomeado fora da base, ato suspeito, ou não conseguiu ler nenhum dia. Veja o log."
           exit 1

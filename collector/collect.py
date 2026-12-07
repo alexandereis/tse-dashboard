@@ -3,22 +3,27 @@
 COLETOR DE NOMEAÇÕES — Concurso TSE Unificado (área de TI)
 ==========================================================
 
-Descobre as portarias por DOIS caminhos (e junta tudo, sem duplicar):
+Descobre as portarias por QUATRO caminhos (e junta tudo, sem duplicar):
 
-  FASE 1 — BUSCA (`/consulta/-/buscar`): mostra publicações do DIA, então pega
-           nomeações no mesmo dia. Pode falhar (502) em alguns ambientes; se
-           falhar, seguimos para a fase 2.
-  FASE 2 — EDIÇÃO DIÁRIA (`leiturajornal`): um GET por dia, bem estável; serve de
-           rede de segurança. O índice do dia às vezes demora a sair, por isso a
-           fase 1 vem antes.
-  FASE 3 — ESCAVADOR (fallback grátis): só para as datas que o in.gov.br NÃO
-           cobriu. O Escavador espelha o texto oficial do DOU e costuma ter o dia
-           antes do próprio in.gov.br indexar — útil quando o DOU está fora/atrasado.
+  FASE 0 — INLABS (principal): o DOU em XML, direto da Imprensa Nacional; um
+           ZIP por dia com o texto integral de cada ato (veja inlabs.py). Desde
+           23/11/2026 o portal in.gov.br está fora do ar e esta é a fonte que
+           funciona.
+  FASE 1 — BUSCA do portal (`/consulta/-/buscar`): mostra publicações do DIA.
+           Só roda se o INLabs não trouxe o dia de hoje.
+  FASE 2 — EDIÇÃO DIÁRIA do portal (`leiturajornal`): para os dias que o
+           INLabs não cobriu.
+  FASE 3 — ESCAVADOR (fallback grátis): só para as datas que ninguém cobriu.
 
-Para cada portaria encontrada: confirma o órgão, baixa o texto, extrai os
-nomeados e mantém só os de TI (nome, classificação, cargo, especialidade).
+Para cada portaria encontrada: confirma o órgão, extrai os nomeados e mantém só
+os de TI (nome, classificação, cargo, especialidade).
 
 REGRA DE OURO: se a internet falhar/limitar, NÃO apaga os dados antigos.
+
+REGRA DE PRATA: ficar sem fonte NÃO é "nenhuma novidade". Se nenhum dos
+últimos dias úteis foi lido, o coletor sai com erro (código 3) — o workflow
+falha e o GitHub avisa por e-mail. Foi o silêncio que fez o painel parar de
+23/11 a 07/12/2026 sem ninguém saber.
 """
 
 import json
@@ -40,6 +45,7 @@ from parser import (
 )
 import anulacoes as anul
 import correcoes as corr
+import inlabs
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARQ_DADOS = os.path.join(RAIZ, "data", "nomeacoes.json")
@@ -235,6 +241,24 @@ def eh_ato_je(item):
     return "eleitoral" in sem_acento(hier + " " + title)
 
 
+_RE_CONCURSO = re.compile(r"concurso\s+(?:publico\s+)?(?:nacional\s+)?unificado\s+da\s+justica\s+eleitoral")
+
+
+def eh_ato_do_concurso(item):
+    """Ato da Justiça Eleitoral OU de outro órgão que nomeia candidato do
+    Concurso Unificado da Justiça Eleitoral.
+
+    Outro tribunal pode aproveitar a lista: em 14/10/2026 o TJDFT nomeou dois
+    candidatos da lista do TRE-DF (Portarias GPR 652 e 653). A busca do portal
+    achava esses atos pelo texto e o painel os mostra desde então; o INLabs
+    separa por órgão, e sem esta regra eles sumiriam. Só vale para item com o
+    texto integral (INLabs) — o índice do portal traz só um trecho.
+    """
+    if eh_ato_je(item):
+        return True
+    return bool(_RE_CONCURSO.search(sem_acento(item.get("texto", "") or "")))
+
+
 def processar_portaria(item, dia=None, texto=None):
     """Devolve (registros, anulacoes, avaliado).
 
@@ -258,7 +282,8 @@ def processar_portaria(item, dia=None, texto=None):
     sigla = identificar_orgao(hierarquia, titulo, snippet)
 
     if texto is not None:
-        url = BASE_ARTIGO + url_title if url_title else ""
+        # O INLabs entrega o link do ato pronto (o portal só dava o urlTitle).
+        url = item.get("url") or (BASE_ARTIGO + url_title if url_title else "")
     else:
         texto, url = baixar_texto_portaria(url_title) if url_title else ("", "")
     avaliado = bool(texto)          # conseguimos o texto integral da portaria?
@@ -457,76 +482,236 @@ def escavador_dia(diario_id, dia_iso, limite_paginas=130):
     return list(encontrados.values()), desfeitas
 
 
-def coletar_do_dou():
-    corte = (date.today() - timedelta(days=DIAS_RETROATIVOS)).isoformat()
+# ---------------------------------------------------------------------------
+# A edição de um dia, de qualquer fonte que esteja no ar
+# ---------------------------------------------------------------------------
+_INLABS = None
+_AVISOS = set()
+_PORTAL = {"falhas_seguidas": 0}
+PORTAL_DESISTE_APOS = 2     # dias seguidos sem resposta = portal fora nesta execução
+
+
+def cliente_inlabs():
+    global _INLABS
+    if _INLABS is None:
+        _INLABS = inlabs.Cliente()
+    return _INLABS
+
+
+def _avisar_uma_vez(msg):
+    if msg not in _AVISOS:
+        _AVISOS.add(msg)
+        print(f"   ! {msg}")
+
+
+def atos_inlabs(dia):
+    """Atos da Seção 2 no INLabs (lista, com o texto integral em "texto"), ou
+    None se o dia não veio. Sem credencial ou login recusado também dá None —
+    e fica anotado em erro_inlabs() para o alarme do fim da execução."""
+    try:
+        return cliente_inlabs().atos_do_dia(dia)
+    except inlabs.SemAcesso as e:
+        _avisar_uma_vez(str(e))
+        return None
+
+
+def erro_inlabs():
+    return _INLABS.erro_acesso if _INLABS is not None else None
+
+
+def edicao_portal(dia):
+    """Índice da Seção 2 no portal in.gov.br, ou None. Depois de
+    PORTAL_DESISTE_APOS dias seguidos sem resposta, desiste do portal nesta
+    execução: com ele fora do ar, cada dia custava ~1 min de tentativas."""
+    if _PORTAL["falhas_seguidas"] >= PORTAL_DESISTE_APOS:
+        return None
+    ed = baixar_edicao(dia.strftime("%d-%m-%Y"))
+    if ed is None:
+        _PORTAL["falhas_seguidas"] += 1
+        if _PORTAL["falhas_seguidas"] == PORTAL_DESISTE_APOS:
+            print("   ! portal in.gov.br sem resposta em dias seguidos: fora do ar, "
+                  "não insisto nesta execução")
+    else:
+        _PORTAL["falhas_seguidas"] = 0
+    return ed
+
+
+def atos_do_dia(dia):
+    """(itens, fonte) da Seção 2 naquele dia — INLabs primeiro, portal
+    depois — ou (None, None). Itens do INLabs já trazem o texto integral."""
+    itens = atos_inlabs(dia)
+    if itens is not None:
+        return itens, "inlabs"
+    ed = edicao_portal(dia)
+    if ed is not None:
+        return ed, "portal"
+    return None, None
+
+
+def texto_do_ato(url):
+    """Reabre um ato pelo link guardado na base, venha ele do INLabs ou do
+    portal. Devolve o texto integral, ou "" se não abriu."""
+    if inlabs.materia_do_url(url):
+        try:
+            return inlabs.texto_do_ato(url, cliente_inlabs())
+        except inlabs.SemAcesso as e:
+            _avisar_uma_vez(str(e))
+            return ""
+    if url.startswith(BASE_ARTIGO):
+        texto, _ = baixar_texto_portaria(url.replace(BASE_ARTIGO, ""))
+        return texto
+    return ""
+
+
+# ---------------------------------------------------------------------------
+# Alarme: ficar sem fonte não é "nenhuma novidade"
+# ---------------------------------------------------------------------------
+DIAS_UTEIS_ALARME = 3
+
+
+def ultimos_dias_uteis(hoje, n=DIAS_UTEIS_ALARME):
+    """Os n dias de semana ANTERIORES a hoje, em ISO (o de hoje pode não ter
+    saído ainda quando o robô roda de madrugada)."""
+    dias, d = [], hoje
+    while len(dias) < n:
+        d -= timedelta(days=1)
+        if d.weekday() < 5:
+            dias.append(d.isoformat())
+    return dias
+
+
+def verificar_cobertura(dias_lidos, je_por_dia, hoje, erro_acesso=None,
+                        n=DIAS_UTEIS_ALARME):
+    """Lista de problemas que precisam de gente (vazia = tudo certo).
+
+    * nenhum dos últimos n dias úteis foi lido de fonte alguma: o DOU sai todo
+      dia útil, e feriado não emenda três dias úteis seguidos;
+    * dias lidos, mas zero atos da Justiça Eleitoral em todos eles: os 28
+      tribunais publicam na Seção 2 todo dia — zero é formato novo da fonte;
+    * credencial do INLabs faltando ou recusada: é a fonte principal.
+    """
+    problemas = []
+    if erro_acesso:
+        problemas.append(erro_acesso)
+    uteis = ultimos_dias_uteis(hoje, n)
+    lidos = [d for d in uteis if d in dias_lidos]
+    if not lidos:
+        problemas.append(
+            f"nenhum dos últimos {n} dias úteis ({', '.join(sorted(uteis))}) foi lido de "
+            f"fonte alguma (INLabs, portal in.gov.br, Escavador) — o painel está parado")
+    elif (any(d in je_por_dia for d in lidos)
+          and sum(je_por_dia.get(d, 0) for d in lidos) == 0):
+        problemas.append(
+            f"os dias {', '.join(sorted(lidos))} foram lidos, mas sem nenhum ato da Justiça "
+            f"Eleitoral — a fonte mudou de formato?")
+    return problemas
+
+
+def _processar_lista(itens, dia, encontrados, desfeitas, vistas, com_texto):
+    for item in itens:
+        chave = item.get("idMateria") or item.get("urlTitle", "")
+        if not chave or chave in vistas:
+            continue
+        if com_texto:
+            regs, anuladas, avaliado = processar_portaria(item, dia, texto=item.get("texto", ""))
+        else:
+            regs, anuladas, avaliado = processar_portaria(item, dia)
+        for reg in regs:
+            encontrados[chave_registro(reg)] = reg
+        desfeitas += anuladas
+        # Só marca como visto o que foi realmente avaliado: se a portaria não
+        # abriu, a fase seguinte (e a próxima execução) ainda tem uma chance.
+        if avaliado or regs:
+            vistas.add(chave)
+
+
+def coletar_do_dou(hoje=None):
+    """Devolve (registros, anulacoes, cobertura). 'cobertura' diz quais dias
+    foram lidos e quantos atos da Justiça Eleitoral cada um tinha — é o que
+    alimenta o alarme de verificar_cobertura."""
+    hoje = hoje or date.today()
+    corte = (hoje - timedelta(days=DIAS_RETROATIVOS)).isoformat()
     encontrados = {}
     desfeitas = []         # nomeações que os atos do período tornaram sem efeito
     vistas = set()
-    dias_com_dou = set()   # datas que o in.gov.br cobriu (não precisam do Escavador)
+    dias_com_dou = set()   # datas que alguma fonte cobriu
+    je_por_dia = {}
 
-    # ---- FASE 1: BUSCA (pega o mesmo dia) --------------------------------
-    for consulta in CONSULTAS:
-        print(f"\n> Busca: {consulta}")
-        try:
-            # 3 páginas (60 resultados) bastam: a busca vem ordenada por data,
-            # então os recentes estão no topo — mantém a execução rápida.
-            itens = buscar_consulta(consulta, paginas=3)
-        except Exception as e:
-            print(f"   ! busca falhou: {e}")
-            itens = []
-        recentes = 0
-        for item in itens:
-            di = _data_item(item)
-            if di and di < corte:
-                continue
-            recentes += 1
-            ut = item.get("urlTitle", "")
-            if not ut or ut in vistas:
-                continue
-            regs, anuladas, avaliado = processar_portaria(item)
-            for reg in regs:
-                encontrados[chave_registro(reg)] = reg
-            desfeitas += anuladas
-            # Só marca como visto o que foi realmente avaliado: se a portaria não
-            # abriu, a fase 2 (edição diária) ainda tem uma chance de pegá-la.
-            if avaliado or regs:
-                vistas.add(ut)
-        print(f"   busca: {len(itens)} itens, {recentes} na janela, "
-              f"{len(encontrados)} de TI até agora")
-        time.sleep(3)
-
-    # ---- FASE 2: EDIÇÃO DIÁRIA (rede de segurança) ----------------------
-    dia = date.today()
+    # ---- FASE 0: INLABS (fonte principal) --------------------------------
+    print("\n> INLabs (dados abertos do DOU)")
+    dia = hoje
     while dia.isoformat() >= corte:
-        ed = baixar_edicao(dia.strftime("%d-%m-%Y"))
+        itens = atos_inlabs(dia)
+        if itens is None:
+            print(f"   {dia.isoformat()}: INLabs sem a edição")
+        else:
+            je = [a for a in itens if eh_ato_je(a)]
+            outros = [a for a in itens if not eh_ato_je(a) and eh_ato_do_concurso(a)]
+            if itens:
+                dias_com_dou.add(dia.isoformat())
+                je_por_dia[dia.isoformat()] = len(je)
+            _processar_lista(je + outros, dia, encontrados, desfeitas, vistas, com_texto=True)
+            print(f"   {dia.isoformat()}: {len(itens)} atos, {len(je)} da Justiça Eleitoral"
+                  + (f" (+{len(outros)} de outro órgão citando o concurso)" if outros else "")
+                  + f", {len(encontrados)} de TI até agora")
+        dia -= timedelta(days=1)
+
+    # ---- FASE 1: BUSCA do portal (só se o INLabs não trouxe hoje) --------
+    if hoje.isoformat() not in dias_com_dou:
+        for consulta in CONSULTAS:
+            print(f"\n> Busca: {consulta}")
+            try:
+                # 3 páginas (60 resultados) bastam: a busca vem ordenada por
+                # data, então os recentes estão no topo.
+                itens = buscar_consulta(consulta, paginas=3)
+            except Exception as e:
+                print(f"   ! busca falhou: {e}")
+                itens = []
+            recentes = []
+            for item in itens:
+                di = _data_item(item)
+                # Dia que o INLabs já leu inteiro não precisa da busca — e o
+                # mesmo ato lido duas vezes, com links diferentes, só faria ruído.
+                if di and (di < corte or di in dias_com_dou):
+                    continue
+                recentes.append(item)
+            _processar_lista(recentes, None, encontrados, desfeitas, vistas, com_texto=False)
+            print(f"   busca: {len(itens)} itens, {len(recentes)} na janela, "
+                  f"{len(encontrados)} de TI até agora")
+            if not itens:
+                break       # portal fora: as outras consultas dariam no mesmo
+            time.sleep(3)
+
+    # ---- FASE 2: EDIÇÃO DIÁRIA do portal (dias que o INLabs não cobriu) --
+    dia = hoje
+    while dia.isoformat() >= corte:
+        if dia.isoformat() in dias_com_dou:
+            dia -= timedelta(days=1)
+            continue
+        ed = edicao_portal(dia)
         if ed is None:
-            print(f"   {dia.isoformat()}: edição indisponível (pulando)")
+            print(f"   {dia.isoformat()}: edição indisponível no portal (pulando)")
             dia -= timedelta(days=1)
             continue
         je = [a for a in ed if eh_ato_je(a)]
         if ed:
             dias_com_dou.add(dia.isoformat())
-        for item in je:
-            ut = item.get("urlTitle", "")
-            if not ut or ut in vistas:
-                continue
-            regs, anuladas, avaliado = processar_portaria(item, dia)
-            for reg in regs:
-                encontrados[chave_registro(reg)] = reg
-            desfeitas += anuladas
-            if avaliado or regs:
-                vistas.add(ut)
-        print(f"   {dia.isoformat()}: {len(ed)} atos, {len(je)} da Justiça Eleitoral, "
+            je_por_dia[dia.isoformat()] = len(je)
+        _processar_lista(je, dia, encontrados, desfeitas, vistas, com_texto=False)
+        print(f"   {dia.isoformat()}: portal, {len(ed)} atos, {len(je)} da Justiça Eleitoral, "
               f"{len(encontrados)} de TI até agora")
         time.sleep(2)
         dia -= timedelta(days=1)
 
-    # ---- FASE 3: ESCAVADOR (só para datas que o in.gov.br não cobriu) -----
-    try:
-        indice = escavador_indice()
-    except Exception as e:
-        print(f"   ! Escavador índice falhou: {e}")
-        indice = {}
+    # ---- FASE 3: ESCAVADOR (só para datas que ninguém cobriu) ------------
+    descobertos = [d for d in ultimos_dias_uteis(hoje + timedelta(days=1), DIAS_RETROATIVOS)
+                   if d >= corte and d not in dias_com_dou]
+    indice = {}
+    if descobertos:
+        try:
+            indice = escavador_indice()
+        except Exception as e:
+            print(f"   ! Escavador índice falhou: {e}")
     escav_feitas = 0
     for dia_iso in sorted(indice, reverse=True):
         if dia_iso < corte or dia_iso in dias_com_dou:
@@ -543,10 +728,15 @@ def coletar_do_dou():
         for reg in regs:
             encontrados[chave_registro(reg)] = reg
         desfeitas += anuladas
+        if regs or anuladas:
+            dias_com_dou.add(dia_iso)
         print(f"   Escavador {dia_iso}: {len(regs)} de TI | total {len(encontrados)}")
         time.sleep(2)
 
-    return list(encontrados.values()), desfeitas
+    if _INLABS is not None:
+        _INLABS.limpar_cache()
+    cobertura = {"dias_lidos": dias_com_dou, "je_por_dia": je_por_dia}
+    return list(encontrados.values()), desfeitas, cobertura
 
 
 def main():
@@ -571,12 +761,18 @@ def main():
             base[chave_registro(reg)] = anul.limpar_marca(reg)
     print(f"\nRegistros de base (seed + histórico): {len(base)}")
 
+    hoje = date.today()
     try:
         aquecer()
-        novos, desfeitas = coletar_do_dou()
+        novos, desfeitas, cobertura = coletar_do_dou(hoje)
+        problemas = verificar_cobertura(cobertura["dias_lidos"], cobertura["je_por_dia"],
+                                        hoje, erro_acesso=erro_inlabs())
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         print(f"\n! Falha inesperada na coleta: {e}")
         novos, desfeitas = [], []
+        problemas = [f"a coleta quebrou no meio: {e!r}"]
 
     # Correções do DOU (republicação/retificação): o mesmo nomeado com o nome
     # escrito de outro jeito não pode virar uma segunda pessoa. A conferência
@@ -642,7 +838,7 @@ def main():
 
     if assinatura(registros) == assinatura(anterior):
         print("\nNenhuma novidade no DOU desde a última execução. Arquivo NÃO alterado.")
-        return 0
+        return _alarme(problemas)
 
     saida = {
         "atualizado_em": datetime.now(timezone.utc).isoformat(),
@@ -656,7 +852,23 @@ def main():
         json.dump(saida, f, ensure_ascii=False, indent=2)
     print(f"\nOK! Houve novidade. {len(vigentes)} nomeações em vigor "
           f"+ {len(sem_efeito)} tornadas sem efeito = {len(registros)} gravadas.")
-    return 0
+    return _alarme(problemas)
+
+
+SAIDA_SEM_FONTE = 3
+
+
+def _alarme(problemas):
+    """Código de saída: 0 se as fontes responderam, SAIDA_SEM_FONTE se não.
+    Os dados já foram gravados antes — o workflow commita e só depois falha."""
+    if not problemas:
+        return 0
+    print("\n" + "!" * 60)
+    print("ALARME — o painel pode estar parado:")
+    for p in problemas:
+        print(f"   >>> {p}")
+    print("!" * 60)
+    return SAIDA_SEM_FONTE
 
 
 if __name__ == "__main__":

@@ -44,7 +44,7 @@ def conferir(anulacoes, pausa=0.8):
     for url, regs in sorted(por_url.items()):
         if not url:
             continue
-        texto, _ = collect.baixar_texto_portaria(url.replace(collect.BASE_ARTIGO, ""))
+        texto = collect.texto_do_ato(url)
         if not texto:
             falhas.append(url)
             continue

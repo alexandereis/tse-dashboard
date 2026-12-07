@@ -63,15 +63,18 @@ def cheira_a_nomeacao_perdida(texto, nomeados):
 
 
 def atos_je_do_dia(dia):
-    """Atos da Justiça Eleitoral na edição da Seção 2 daquele dia (date).
+    """Atos da Justiça Eleitoral na edição da Seção 2 daquele dia (date) —
+    do INLabs, ou do portal in.gov.br se o INLabs não tiver o dia.
 
-    Devolve None se a edição não veio (rede/limite) — diferente de uma lista
+    Devolve None se a edição não veio de fonte alguma — diferente de uma lista
     vazia, que significa "edição lida, nenhum ato da JE".
     """
-    ed = collect.baixar_edicao(dia.strftime("%d-%m-%Y"))
+    ed, _fonte = collect.atos_do_dia(dia)
     if ed is None:
         return None
-    return [a for a in ed if collect.eh_ato_je(a)]
+    # Pelo INLabs entram também atos de outro órgão que nomeia candidato do
+    # concurso (veja collect.eh_ato_do_concurso).
+    return [a for a in ed if collect.eh_ato_do_concurso(a)]
 
 
 def avaliar_ato(item, dia=None):
@@ -80,9 +83,14 @@ def avaliar_ato(item, dia=None):
       sigla, titulo, url, avaliado (texto veio inteiro?), texto,
       nomeados e anulacoes (no formato do coletor, prontos para comparar com a
       base) e suspeito (veja `cheira_a_nomeacao_perdida`).
+
+    Ato do INLabs já vem com o texto integral ("texto"); do portal, é baixado.
     """
     url_title = item.get("urlTitle", "") or ""
-    texto, url = collect.baixar_texto_portaria(url_title) if url_title else ("", "")
+    if "texto" in item:
+        texto, url = item["texto"], item.get("url", "")
+    else:
+        texto, url = collect.baixar_texto_portaria(url_title) if url_title else ("", "")
     regs, anuls, avaliado = collect.processar_portaria(item, dia, texto=texto or None)
     sigla = regs[0]["uf"] if regs else (anuls[0]["uf"] if anuls else None)
     if sigla is None:
@@ -160,7 +168,7 @@ def incorporar_anulacoes(achadas, base=None, arquivo=ARQ_ANULACOES, pausa=0.8):
     for url, modelo in sorted(atos.items()):
         if not url:
             continue
-        texto, _ = collect.baixar_texto_portaria(url.replace(collect.BASE_ARTIGO, ""))
+        texto = collect.texto_do_ato(url)
         if not texto:
             print(f"   ! download falhou, ato pulado: {url}")
             continue

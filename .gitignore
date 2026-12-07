@@ -17,3 +17,9 @@ _marcador_bash.txt
 
 # Progresso e achados da varredura (collector/varredura.py)
 collector/.varredura/
+
+# Credenciais locais do INLabs (INLABS_EMAIL / INLABS_SENHA) — nunca vão para o git
+.env
+
+# ZIPs do INLabs guardados entre execuções (collector/inlabs.py)
+collector/.inlabs/

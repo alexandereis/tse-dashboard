@@ -6,7 +6,7 @@ Rode com:  python3 test_parser.py
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from parser import extrair_nomeados
+from parser import extrair_nomeados, _limpar_esp
 
 CASOS = {
  "A/DF (inline c/ classificacao)": (
@@ -300,6 +300,67 @@ CASOS = {
     "ao provimento das vagas deste Tribunal, para ocupar o cargo de Analista Judiciario, Area de Apoio "
     "Especializado - Tecnologia da Informacao, Classe A, Padrao 01, do Quadro de Pessoal.",
     ["Jose Henrique Dometerco", "Amanda Monteiro Galvao"]),
+
+ "AC 410 (real: tabela NOME | CARGO | ORIGEM, Contabilidade e TI juntas)": (
+    "Art. 1 NOMEAR, em carater efetivo e observada a ordem de classificacao, em razao de habilitacao "
+    "no Concurso Publico Unificado da Justica Eleitoral, realizado pelo Tribunal Superior Eleitoral, os "
+    "candidatos abaixo mencionados, para exercer, neste Tribunal, os cargos de Analista Judiciario - "
+    "Area Apoio Especializado, Especialidade Contabilidade e Analista Judiciario - Area Apoio "
+    "Especializado, Especialidade Tecnologia da Informacao, na Classe A, Padrao 1: NOME CARGO ORIGEM DO "
+    "CARGO RENAN VICTOR DA COSTA SILVA Analista Judiciario - Area Apoio Especializado, Especialidade "
+    "Contabilidade Cargo criado pela Lei n. 15.374/2026 EVANILSON FERREIRA DO NASCIMENTO Analista "
+    "Judiciario - Area Apoio Especializado, Especialidade Contabilidade Cargo criado pela Lei n. "
+    "15.374/2026 DIEGO OLIVEIRA DE LEMOS Analista Judiciario - Area Apoio Especializado, Especialidade "
+    "Tecnologia da Informacao Cargo criado pela Lei n. 15.374/2026 ANTONIO FABIO FEITOZA DE SOUZA "
+    "Analista Judiciario - Area Apoio Especializado, Especialidade Tecnologia da Informacao Cargo criado "
+    "pela Lei n. 15.374/2026 Art. 2 Os candidatos nomeados terao prazo de 30 dias para tomar posse.",
+    ["Diego Oliveira de Lemos", "Antonio Fabio Feitoza de Souza"]),
+
+ "RO 1.040 (real: travessao colado na especialidade)": (
+    "Art. 1 Nomear o candidato CAIO HENRIQUE DE OLIVEIRA BOTELHO, classificado em 2 lugar na categoria "
+    "ampla concorrencia, no Concurso Publico Nacional Unificado da Justica Eleitoral, para ocupar o "
+    "cargo de Analista Judiciario - Area de Apoio Especializado - Especialidade Tecnologia da "
+    "Informacao— Classe A, Padrao 1, criado pela Lei n 15.374/2026, conforme Portaria TRE-RO n "
+    "944, de 20 de outubro de 2026.", ["Caio Henrique de Oliveira Botelho"]),
+
+ "PB 416 (real: itens I.NOME, cada um com o proprio cargo; so o II e TI)": (
+    "Art. 1 Nomear, em conformidade com os limites autorizados na PORTARIA TSE N 738, de 12 de novembro "
+    "de 2026, os candidatos, abaixo relacionados, aprovados no Concurso Nacional Unificado da Justica "
+    "Eleitoral - TSE Unificado, para exercerem, em carater efetivo, os cargos de Analista Judiciario e "
+    "Tecnico Judiciario, do Quadro Permanente do Tribunal Regional Eleitoral da Paraiba: I.ROBERTO DANTAS "
+    "DOS SANTOS FILHO, classificado em 4 lugar da lista de cotas para pessoas negras, para exercer o cargo "
+    "de Analista Judiciario - Area Judiciaria- Sem Especialidade, Classe A, Padrao NS 1, declarado vago, "
+    "em decorrencia da aposentadoria de Martinho Ramalho de Melo, atraves da Portaria n 178 "
+    "TRE-PB/PTRE/ASPRE, de 28 de maio de 2026. II.KELSON SARMENTO DUARTE, classificado em 3 lugar da "
+    "lista geral, para exercer o cargo de Analista Judiciario - Area Apoio Especializado - Tecnologia da "
+    "Informacao, Classe A, Padrao NS 1, declarado vago, em decorrencia da aposentadoria de Myrna Formiga "
+    "Marrocos Correia, atraves da Portaria n 369 - TRE-PB/PTRE/ASPRE, de 20 de outubro de 2026. "
+    "III.EVANDILMO ALVES DE BRITO, classificado em 1 lugar da lista geral, para exercer o cargo de Tecnico "
+    "Judiciario - Area Administrativa - Especialidade Agente da Policia Judicial, Classe A, Padrao NS 1, "
+    "declarado vago, em decorrencia da aposentadoria de Roosevelt Araujo Cipriano. IV.DAMARIS HENRIQUE DE "
+    "FIGUEIREDO, classificada em 6 lugar da lista de cotas para pessoas negras, para exercer o cargo de "
+    "Tecnico Judiciario - Area Administrativa - Sem Especialidade, Classe A, Padrao NS 1. Art. 2 Esta "
+    "portaria entra em vigor na data de sua publicacao.", ["Kelson Sarmento Duarte"]),
+
+ "TJDFT 651 (real: cargo no caput e lista I - Nome; II - Nome; e IV - Nome.)": (
+    "Art. 1 Nomear, com fundamento nos artigos 8, inciso VII, 9, inciso I, e 10 da Lei 8.112/1990, c/c a "
+    "Lei 11.416/2006, as pessoas candidatas abaixo habilitadas na ampla concorrencia do Concurso Publico "
+    "Unificado da Justica Eleitoral do Tribunal Regional Eleitoral do Distrito Federal, para o cargo "
+    "efetivo de Tecnico Judiciario, Area Apoio Especializado, Especialidade Programacao de Sistemas, "
+    "Classe A, Padrao 1, do Quadro de Pessoal deste Orgao: I - Gustavo Pedro Lima de Faria; II - Alyne do "
+    "Nascimento Silva; III - Bruno Eric de Almeida Santana; e IV - Mateus de Souza Pequeno Furtado de "
+    "Mendonca. Paragrafo unico - Os cargos vagos destinados as nomeacoes se deram em decorrencia de posse "
+    "em outro cargo publico inacumulavel de: a) Renato Carlos Pinto, conforme Portaria SEGP 118, "
+    "publicada no DOU de 20.09.2023, Secao 2 (seq. 159); b) Fernando Marcos Lemos Garcia, conforme "
+    "Portaria SEGP 107. Art. 2 Esta Portaria entra em vigor na data de sua publicacao.",
+    ["Gustavo Pedro Lima de Faria", "Alyne do Nascimento Silva", "Bruno Eric de Almeida Santana",
+     "Mateus de Souza Pequeno Furtado de Mendonca"]),
+
+ "Lista em romanos que NAO e nomeacao (lotacao de servidores de TI)": (
+    "Art. 1 Lotar na Secretaria de Tecnologia da Informacao os servidores ocupantes do cargo de Analista "
+    "Judiciario, Area Apoio Especializado, Especialidade Tecnologia da Informacao, abaixo relacionados: "
+    "I - Fulano de Tal Souza; II - Beltrana Maria Costa. Art. 2 Esta Portaria entra em vigor na data de "
+    "sua publicacao.", []),
 }
 
 def caso_especialidade_caixa_alta_sai_igual_a_dos_outros():
@@ -312,8 +373,38 @@ def caso_especialidade_caixa_alta_sai_igual_a_dos_outros():
     return [] if esps == ["Programacao de Sistemas"] else [f"veio {esps}"]
 
 
+def caso_especialidade_sem_sobra_de_tabela_nem_travessao():
+    """TRE-AC 410 (30/11/2026) pos a coluna "Cargo criado pela Lei" logo depois
+    da especialidade, e o TRE-RO 1.040 (26/11/2026) escreveu "Tecnologia da
+    Informacao— Classe A": a especialidade saia "Tecnologia da Informacao
+    Cargo criado pela Le" e "Tecnologia da Informacao—"."""
+    problemas = []
+    for tag in ("AC 410 (real: tabela NOME | CARGO | ORIGEM, Contabilidade e TI juntas)",
+                "RO 1.040 (real: travessao colado na especialidade)"):
+        esps = {r["especialidade"] for r in extrair_nomeados(CASOS[tag][0])}
+        if esps != {"Tecnologia da Informacao"}:
+            problemas.append(f"{tag.split(' (')[0]}: {sorted(esps)!r}")
+    # TRE-MA, ATO 86 (17/08/2026): "Especialidade: Programacao de Sistemas: Ordem
+    # de Convocacao" deixava os dois-pontos; e registros antigos guardaram o
+    # rotulo junto ("Especialidade Programacao de Sistemas", SE/TO/ES).
+    for bruto in ("Programacao de Sistemas: Ordem de Convocacao Nome",
+                  "Especialidade Programacao de Sistemas", "Especialidade: Tecnologia da Informacao"):
+        limpo = _limpar_esp(bruto)
+        if limpo not in ("Programacao de Sistemas", "Tecnologia da Informacao"):
+            problemas.append(f"{bruto!r} -> {limpo!r}")
+    return problemas
+
+
 def main():
     ok = True
+    problemas = caso_especialidade_sem_sobra_de_tabela_nem_travessao()
+    if problemas:
+        ok = False
+        print("[FALHA] especialidade sem sobra de tabela nem travessao (AC 410, RO 1.040)")
+        for p in problemas:
+            print(f"        {p}")
+    else:
+        print("[OK  ] especialidade sem sobra de tabela nem travessao (AC 410, RO 1.040)")
     problemas = caso_especialidade_caixa_alta_sai_igual_a_dos_outros()
     if problemas:
         ok = False

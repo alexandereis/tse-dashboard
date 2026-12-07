@@ -73,6 +73,22 @@ a pessoa pela grafia antiga.
 
 ## 🔧 Manutenção (para quem cuida do painel)
 
+O robô lê o Diário pelo **INLabs** (inlabs.in.gov.br), o canal oficial de dados
+abertos da Imprensa Nacional, que entrega o texto integral da Seção 2 e guarda os
+últimos 120 dias. O portal www.in.gov.br e o Escavador ficam de reserva. O INLabs
+pede uma conta gratuita:
+
+- no GitHub, nos segredos `INLABS_EMAIL` e `INLABS_SENHA` do repositório
+  (`gh secret set -f .env` sobe os dois de uma vez);
+- localmente, num arquivo `.env` na raiz (`INLABS_EMAIL=…` e `INLABS_SENHA=…`),
+  que o `.gitignore` mantém fora do Git.
+
+Ficar sem fonte é erro: se nenhum dos últimos 3 dias úteis puder ser lido, ou se o
+INLabs recusar o acesso, a execução termina em vermelho e o GitHub avisa por
+e-mail. Depois de uma queda, rode o workflow "Atualizar nomeações" à mão (**Run
+workflow**) com o campo **dias** cobrindo o período perdido — ou, localmente,
+`COLETOR_DIAS=20 python collector/collect.py`.
+
 O robô só sabe o que o parser devolve; um formato de portaria novo faz a
 nomeação sumir em silêncio. Três comandos servem de rede de segurança:
 

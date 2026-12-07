@@ -1,6 +1,6 @@
 {
-  "atualizado_em": "2026-11-10T10:55:50.901755+00:00",
-  "total": 129,
+  "atualizado_em": "2026-12-07T14:12:35.265872+00:00",
+  "total": 134,
   "anulacoes": [
     {
       "uf": "AP",
@@ -1293,6 +1293,56 @@
       "data_br": "10/11/2026",
       "ato": "ATO Nº 389",
       "url": "https://www.in.gov.br/web/dou/-/ato-n-389-de-9-de-novembro-de-2026-743331168"
+    },
+    {
+      "uf": "CE",
+      "nome": "Lucas Natan de Almeida Melo",
+      "portaria_desfeita": "830",
+      "motivo": "Não tomou posse no prazo",
+      "data": "2026-11-27",
+      "data_br": "27/11/2026",
+      "ato": "PORTARIA Nº 923",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=27/11/2026&jornal=529&pagina=64#materia=24668478"
+    },
+    {
+      "uf": "MG",
+      "nome": "Fabiana Falci Ferreira",
+      "portaria_desfeita": "364",
+      "motivo": "",
+      "data": "2026-12-01",
+      "data_br": "01/12/2026",
+      "ato": "PORTARIA Nº 380",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=01/12/2026&jornal=529&pagina=85#materia=24683622"
+    },
+    {
+      "uf": "RS",
+      "nome": "Gustavo Silva Pinto",
+      "portaria_desfeita": "2.834",
+      "motivo": "Desistência",
+      "data": "2026-12-01",
+      "data_br": "01/12/2026",
+      "ato": "PORTARIA Nº 2.841",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=01/12/2026&jornal=529&pagina=86#materia=24679837"
+    },
+    {
+      "uf": "RS",
+      "nome": "Rafaella dos Santos Martins",
+      "portaria_desfeita": "2.833",
+      "motivo": "Desistência",
+      "data": "2026-12-01",
+      "data_br": "01/12/2026",
+      "ato": "PORTARIA Nº 2.844",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=01/12/2026&jornal=529&pagina=86#materia=24679854"
+    },
+    {
+      "uf": "GO",
+      "nome": "Marcony Sousa da Silva",
+      "portaria_desfeita": "432",
+      "motivo": "Desistência",
+      "data": "2026-12-07",
+      "data_br": "07/12/2026",
+      "ato": "PORTARIA Nº 487",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=07/12/2026&jornal=529&pagina=75#materia=24716121"
     }
   ]
 }
