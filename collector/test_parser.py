@@ -498,6 +498,13 @@ def caso_concurso_de_outro_orgao():
                         ("Tribunal Regional Federal da 1ª Região", "TRF-1")):
         if sigla_orgao_externo(nome) != sigla:
             problemas.append(f"sigla de {nome!r}: {sigla_orgao_externo(nome)!r}")
+    # orgao sem sigla conhecida volta por extenso, mas so com letras, numeros,
+    # espacos e hifen: o valor vai para o HTML do painel
+    estranho = sigla_orgao_externo('Ministério Público <img src=x onerror="alert(1)"> do Trabalho')
+    if any(c in estranho for c in '<>"\'&=()'):
+        problemas.append(f"nome de orgao sem sigla saiu com caracteres de HTML: {estranho!r}")
+    if sigla_orgao_externo("Ministério Público do Trabalho") != "Ministério Público do Trabalho":
+        problemas.append(f"nome por extenso alterado: {sigla_orgao_externo('Ministério Público do Trabalho')!r}")
     return problemas
 
 

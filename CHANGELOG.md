@@ -14,6 +14,26 @@ O número segue o formato **MAIOR.MENOR.CORREÇÃO**:
 
 ---
 
+## [1.21.1] — 2026-12-07
+
+**Selo de aproveitamento: texto do Diário escapado antes de ir para a página**
+
+O selo novo da 1.21.0 mostra o órgão dono do concurso ("TJDFT", "concurso
+TRT-23"). Quando o coletor não conhece a sigla do órgão, ele guarda o nome por
+extenso, tirado do texto do Diário, e esse texto ia direto para o HTML da Lista
+Completa. O Diário é fonte oficial e chega sem HTML, então o risco era
+pequeno. Mesmo assim, texto de terceiro não deve virar código na página.
+
+- O painel escapa o nome do órgão e a explicação do selo (`< > & " '` viram
+  texto).
+- O coletor só guarda o nome por extenso com letras, números, espaços e hífen,
+  até 80 caracteres.
+- Teste: `test_parser.py` confere que um nome de órgão com HTML sai limpo e que
+  o nome comum não muda. No navegador, um registro de teste com
+  `<img onerror=…>` aparece como texto, sem criar elemento.
+- Nenhum dado muda. Os 8 registros de aproveitamento têm siglas conhecidas
+  (TJDFT e TRT-23).
+
 ## [1.21.0] — 2026-12-07
 
 **Conferência com outro painel: portarias trocadas no TRE-TO, uma renomeação

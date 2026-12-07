@@ -341,8 +341,11 @@
   </main>
 
   <script>
-    const APP_VERSION = '1.21.0';
+    const APP_VERSION = '1.21.1';
     const norm = s => (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); // tira acentos
+    // Texto do Diário que vai para o HTML: < > & " ' viram entidades.
+    const escHtml = s => String(s ?? '').replace(/[&<>"']/g,
+      c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     // Os 28 órgãos da Justiça Eleitoral (26 estados + DF + TSE).
     const TODOS_ORGAOS = {
       TSE:'TSE', AC:'Acre', AL:'Alagoas', AP:'Amapá', AM:'Amazonas', BA:'Bahia', CE:'Ceará',
@@ -1044,7 +1047,7 @@
         const etiqueta = (desfeita
           ? ` <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 align-middle whitespace-nowrap" title="${d.sem_efeito_motivo ? d.sem_efeito_motivo + ' — ' : ''}${d.sem_efeito_ato||''}, de ${d.sem_efeito_em_br||''}">sem efeito</span>` : '')
           + (d.aproveitamento
-          ? ` <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 align-middle whitespace-nowrap cursor-help" title="${textoAproveitamento(d)} — fora das contas do painel">aproveitamento · ${d.aproveitamento.tipo === 'outro_orgao' ? d.aproveitamento.orgao : 'concurso ' + d.aproveitamento.orgao}</span>` : '');
+          ? ` <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 align-middle whitespace-nowrap cursor-help" title="${escHtml(textoAproveitamento(d))} — fora das contas do painel">aproveitamento · ${escHtml((d.aproveitamento.tipo === 'outro_orgao' ? '' : 'concurso ') + d.aproveitamento.orgao)}</span>` : '');
         return `<tr class="border-t border-white/5 hover:bg-white/5${desfeita?' opacity-60':''}">
           <td class="px-4 py-3 text-slate-500">${ini+i+1}</td>
           <td class="px-4 py-3 font-medium ${desfeita?'text-slate-400':'text-white'}"><span${desfeita?' class="line-through"':''}>${d.nome||''}</span>${d.classificacao?` <span class="text-[10px] font-bold text-amber-300" title="classificação no concurso">${d.classificacao}º</span>`:''}${etiqueta}</td>

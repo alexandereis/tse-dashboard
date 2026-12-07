@@ -934,7 +934,8 @@ _RE_CONCURSO_EXTERNO = re.compile(
 def sigla_orgao_externo(nome):
     """"Tribunal Regional do Trabalho da 23ª Região" -> "TRT-23"; "Tribunal de
     Justiça do Distrito Federal e dos Territórios" -> "TJDFT". Sem regra
-    conhecida, devolve o nome por extenso."""
+    conhecida, devolve o nome por extenso — só com letras, números, espaços e
+    hífen, porque o valor vai para o HTML do painel."""
     s = sem_acento(nome)
     m = re.search(r"tribunal regional do trabalho d[ao] (\d{1,2})", s)
     if m:
@@ -950,7 +951,8 @@ def sigla_orgao_externo(nome):
         for uf, info in ORGAOS.items():
             if uf != "TSE" and sem_acento(info["rotulo"]) in s:
                 return f"TJ-{uf}"
-    return re.sub(r"\s+", " ", nome or "").strip()
+    limpo = re.sub(r"[^\w\s\-ªº°]", " ", nome or "")
+    return re.sub(r"\s+", " ", limpo).strip()[:80]
 
 
 def concurso_de_outro_orgao(texto):
