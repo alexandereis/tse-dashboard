@@ -1,6 +1,6 @@
 {
-  "atualizado_em": "2026-12-07T14:12:35.265872+00:00",
-  "total": 134,
+  "atualizado_em": "2026-12-10T17:52:12.317452+00:00",
+  "total": 136,
   "anulacoes": [
     {
       "uf": "AP",
@@ -1343,6 +1343,26 @@
       "data_br": "07/12/2026",
       "ato": "PORTARIA Nº 487",
       "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=07/12/2026&jornal=529&pagina=75#materia=24716121"
+    },
+    {
+      "uf": "RJ",
+      "nome": "Cleide Mendes de Souza",
+      "portaria_desfeita": "346",
+      "motivo": "Não tomou posse no prazo",
+      "data": "2026-12-10",
+      "data_br": "10/12/2026",
+      "ato": "ATO Nº 375",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=10/12/2026&jornal=529&pagina=63#materia=24722543"
+    },
+    {
+      "uf": "RJ",
+      "nome": "João Pedro Lopez da Cruz",
+      "portaria_desfeita": "342",
+      "motivo": "Não tomou posse no prazo",
+      "data": "2026-12-10",
+      "data_br": "10/12/2026",
+      "ato": "ATO Nº 376",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=10/12/2026&jornal=529&pagina=63#materia=24722583"
     }
   ]
 }
