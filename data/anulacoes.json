@@ -1,6 +1,6 @@
 {
-  "atualizado_em": "2026-12-10T17:52:12.317452+00:00",
-  "total": 136,
+  "atualizado_em": "2026-12-14T18:45:43.118379+00:00",
+  "total": 137,
   "anulacoes": [
     {
       "uf": "AP",
@@ -1363,6 +1363,16 @@
       "data_br": "10/12/2026",
       "ato": "ATO Nº 376",
       "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=10/12/2026&jornal=529&pagina=63#materia=24722583"
+    },
+    {
+      "uf": "DF",
+      "nome": "Fellipe Yoshio Menezes Sugimoto",
+      "portaria_desfeita": "277",
+      "motivo": "",
+      "data": "2026-12-14",
+      "data_br": "14/12/2026",
+      "ato": "PORTARIA Nº 320",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=14/12/2026&jornal=529&pagina=78#materia=24748439"
     }
   ]
 }

@@ -1,10 +1,52 @@
 {
-  "atualizado_em": "2026-12-10T17:52:12.333725+00:00",
-  "total": 328,
-  "total_publicado": 375,
-  "total_sem_efeito": 47,
+  "atualizado_em": "2026-12-14T18:45:43.139424+00:00",
+  "total": 330,
+  "total_publicado": 378,
+  "total_sem_efeito": 48,
   "total_aproveitamento": 8,
   "registros": [
+    {
+      "uf": "DF",
+      "orgao": "Distrito Federal",
+      "cargo": "Analista Judiciário",
+      "area": "TI",
+      "especialidade": "Tecnologia da Informação",
+      "nome": "Marcio Charles dos Santos Oliveira",
+      "classificacao": 16,
+      "data": "2026-12-14",
+      "data_br": "14/12/2026",
+      "portaria": "PORTARIA Nº 320",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=14/12/2026&jornal=529&pagina=78#materia=24748439",
+      "fonte": "dou"
+    },
+    {
+      "uf": "DF",
+      "orgao": "Distrito Federal",
+      "cargo": "Analista Judiciário",
+      "area": "TI",
+      "especialidade": "Tecnologia da Informação",
+      "nome": "Herbert Silva Melo de Lima",
+      "classificacao": 13,
+      "data": "2026-12-14",
+      "data_br": "14/12/2026",
+      "portaria": "PORTARIA Nº 320",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=14/12/2026&jornal=529&pagina=78#materia=24748439",
+      "fonte": "dou"
+    },
+    {
+      "uf": "DF",
+      "orgao": "Distrito Federal",
+      "cargo": "Analista Judiciário",
+      "area": "TI",
+      "especialidade": "Tecnologia da Informação",
+      "nome": "Bruno Correia Santos",
+      "classificacao": 4,
+      "data": "2026-12-14",
+      "data_br": "14/12/2026",
+      "portaria": "PORTARIA Nº 320",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=14/12/2026&jornal=529&pagina=78#materia=24748439",
+      "fonte": "dou"
+    },
     {
       "uf": "TO",
       "orgao": "Tocantins",
@@ -489,7 +531,13 @@
       "data_br": "14/10/2026",
       "portaria": "PORTARIA Nº 277",
       "url": "https://www.in.gov.br/web/dou/-/portaria-pr-n-277-de-13-de-outubro-de-2026-738114787",
-      "fonte": "dou"
+      "fonte": "dou",
+      "situacao": "sem_efeito",
+      "sem_efeito_em": "2026-12-14",
+      "sem_efeito_em_br": "14/12/2026",
+      "sem_efeito_ato": "PORTARIA Nº 320",
+      "sem_efeito_url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=14/12/2026&jornal=529&pagina=78#materia=24748439",
+      "sem_efeito_motivo": ""
     },
     {
       "uf": "DF",
