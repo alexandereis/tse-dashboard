@@ -1,6 +1,6 @@
 {
-  "atualizado_em": "2026-12-14T18:45:43.118379+00:00",
-  "total": 137,
+  "atualizado_em": "2026-12-18T17:57:32.008870+00:00",
+  "total": 138,
   "anulacoes": [
     {
       "uf": "AP",
@@ -1373,6 +1373,16 @@
       "data_br": "14/12/2026",
       "ato": "PORTARIA Nº 320",
       "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=14/12/2026&jornal=529&pagina=78#materia=24748439"
+    },
+    {
+      "uf": "RN",
+      "nome": "Jean Ribeiro dos Santos",
+      "portaria_desfeita": "328",
+      "motivo": "",
+      "data": "2026-12-17",
+      "data_br": "17/12/2026",
+      "ato": "PORTARIA Nº 411",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=17/12/2026&jornal=529&pagina=66#materia=24763489"
     }
   ]
 }
