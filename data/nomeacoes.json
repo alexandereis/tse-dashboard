@@ -1,10 +1,38 @@
 {
-  "atualizado_em": "2026-12-18T17:57:32.027380+00:00",
-  "total": 334,
-  "total_publicado": 382,
+  "atualizado_em": "2026-12-23T09:42:34.307987+00:00",
+  "total": 336,
+  "total_publicado": 384,
   "total_sem_efeito": 48,
   "total_aproveitamento": 8,
   "registros": [
+    {
+      "uf": "RJ",
+      "orgao": "Rio de Janeiro",
+      "cargo": "Técnico Judiciário",
+      "area": "TI",
+      "especialidade": "Programação de Sistemas",
+      "nome": "Rodrigo Costa Bittencourt Silva Arruda",
+      "classificacao": 6,
+      "data": "2026-12-23",
+      "data_br": "23/12/2026",
+      "portaria": "ATO Nº 431",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=23/12/2026&jornal=529&pagina=85#materia=24789855",
+      "fonte": "dou"
+    },
+    {
+      "uf": "RJ",
+      "orgao": "Rio de Janeiro",
+      "cargo": "Técnico Judiciário",
+      "area": "TI",
+      "especialidade": "Programação de Sistemas",
+      "nome": "Marcos Aurelio de Paiva Souza",
+      "classificacao": 5,
+      "data": "2026-12-23",
+      "data_br": "23/12/2026",
+      "portaria": "ATO Nº 430",
+      "url": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?data=23/12/2026&jornal=529&pagina=84#materia=24789839",
+      "fonte": "dou"
+    },
     {
       "uf": "PR",
       "orgao": "Paraná",
