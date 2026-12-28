@@ -681,7 +681,6 @@
   }
 
   async function start() {
-    $('#version').textContent = VERSION;
     setJob(state.route.params.cargo || store.get('cargo', ''));
     readRobot();
     try {

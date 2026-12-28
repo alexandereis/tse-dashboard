@@ -14,6 +14,15 @@ O número segue o formato **MAIOR.MENOR.CORREÇÃO**:
 
 ---
 
+## [2.0.2] — 2026-12-28
+
+**Rodapé mais curto**
+
+- O rodapé não mostra mais o número da versão nem a frase sobre o robô. A fonte
+  dos dados e o aviso para confirmar na portaria oficial continuam lá.
+- O histórico de versões segue neste arquivo.
+- Nenhum dado muda.
+
 ## [2.0.1] — 2026-12-28
 
 **Um link adulterado travava a página**
