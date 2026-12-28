@@ -14,6 +14,67 @@ O número segue o formato **MAIOR.MENOR.CORREÇÃO**:
 
 ---
 
+## [2.0.0] — 2026-12-28
+
+**Painel redesenhado: responde primeiro se saiu convocação, mostra o prazo do
+concurso e compara a sua classificação com a fila**
+
+Os dados são os mesmos da versão anterior: 339 nomeações em vigor, 388 já
+publicadas, 49 sem efeito e 8 de aproveitamento fora da conta. Mudou a forma de
+mostrar, e o que dá para descobrir com eles.
+
+**Novidades**
+
+- **A primeira frase responde a pergunta do dia**: "Hoje saíram 4 convocações: 3
+  no TRE-SP e 1 no TRE-MG". Em dia sem portaria, diz quando saíram as últimas.
+- **Quando o robô leu o Diário.** Antes aparecia só a data do último dado novo, e
+  numa semana parada parecia que o painel tinha quebrado. Se a última leitura
+  falhar, a página avisa.
+- **Desde a sua última visita**: quem entrou e quem teve a nomeação desfeita.
+- **Até quando vale o concurso**: Técnico até 28/05/2027 e Analista até
+  02/07/2027. São dois anos a partir da homologação (Editais nº 33 e nº 38), que
+  o TSE pode prorrogar uma vez por mais dois (item 14.29 do edital).
+- **Vagas do edital ao lado das convocações**: eram 107 em TI, e já saíram 388.
+- **Sua posição na fila**, na ficha de cada tribunal: informe a classificação e
+  veja quantas convocações faltam, no mínimo. É referência, não previsão: o
+  edital alterna a lista geral com as de cotas, cada uma com numeração própria, e
+  nem toda portaria informa a classificação. Fica só no seu navegador.
+- **Seguir um tribunal**, para vê-lo sempre na visão geral.
+- **Aviso com o painel fechado**: um feed (`feed.xml`) para leitores como Feedly e
+  Inoreader, com uma entrada por portaria.
+- **Analista ou Técnico no painel inteiro.** A aba "Por Cargo" virou um filtro no
+  topo, que vale para todos os números, gráficos e listas, e fica lembrado.
+- **Classificação** na lista e no CSV, quando a portaria informa.
+- **Links de busca**: o endereço guarda o filtro da lista. Os antigos, como
+  `#SP`, continuam valendo.
+
+**Correções**
+
+- Janeiro de 2026, que não teve nenhuma nomeação, sumia do gráfico por mês. Agora
+  aparece com zero.
+- O gráfico do total acumulado só tinha os dias com portaria, todos à mesma
+  distância, e um mês parado parecia um dia. O eixo agora segue o calendário.
+- O "ritmo recente" contava o mês ainda em andamento e parecia sempre em queda.
+  Agora compara os últimos 90 dias com os 90 anteriores.
+- O TSE não aparecia no mapa.
+- Analista e Técnico eram dois tons de roxo difíceis de separar, ainda mais para
+  daltônicos. Agora são azul e laranja.
+- No celular, a tabela não rola mais para o lado.
+- O mapa e os gráficos agora funcionam pelo teclado.
+
+**Por dentro**
+
+- Sem Tailwind, Chart.js e html2canvas. Num celular simples em rede lenta
+  (simulação, mediana de 3 cargas), a página aparece em 0,8 s em vez de 3,2 s, e
+  os números em 1,9 s em vez de 4,3 s. O peso caiu de 308 KB para 146 KB.
+- Todo texto vindo do Diário é escapado, e a página só executa código do próprio
+  site.
+- Vagas e datas do concurso ficam em `data/contest.json`, com os links oficiais.
+- Testes: 19 da lógica da página (`tests/core.test.js`), 12 do feed
+  (`collector/test_feed.py`) e os 8 arquivos que já existiam, todos passando. No
+  navegador, 37 verificações, entre elas um registro com HTML malicioso, que
+  aparece como texto. Contraste conferido nos dois temas, em todas as abas.
+
 ## [1.21.1] — 2026-12-07
 
 **Selo de aproveitamento: texto do Diário escapado antes de ir para a página**

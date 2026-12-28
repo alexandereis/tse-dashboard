@@ -24,22 +24,26 @@ entender — e se atualiza sozinho conforme saem as portarias no Diário Oficial
 
 O painel é organizado em **abas**:
 
-- **Visão Geral** — números principais (total, analistas, técnicos, órgãos),
-  as **convocações do dia**, o **mapa do Brasil** colorido por volume de
-  nomeações e a evolução ao longo do tempo.
+- **Visão geral** — se saiu convocação hoje e quem foi chamado, os números
+  principais, um gráfico em que **cada ponto é uma pessoa**, o **mapa** com os 28
+  órgãos, o ritmo das convocações e **até quando vale o concurso**.
+- **Tribunais** — os 28 órgãos numa tabela ordenável: em vigor, sem efeito, vagas
+  do edital e última convocação. Cada tribunal tem uma ficha com o resumo por
+  cargo, a lista de convocados e a comparação com a **sua classificação**.
+- **Lista completa** — todos os nomeados, com busca por nome, filtros por tribunal
+  e mês, ordenação e link para a portaria oficial de cada um.
 - **Movimentações** — as nomeações que os tribunais **tornaram sem efeito**:
   quem saiu, quando, por quê e o link das portarias.
-- **Por Estado** — um card para cada tribunal, com o total e a divisão entre
-  Analista e Técnico; clicar num estado abre a lista daquele órgão.
-- **Por Cargo** — comparativo lado a lado entre **Analista** e **Técnico**.
-- **Lista Completa** — todos os nomeados, com busca por nome, filtros por estado
-  e cargo, ordenação e link para a portaria oficial de cada um.
+
+O filtro **Todos / Analista / Técnico**, no topo, vale para o painel inteiro.
 
 ## Recursos
 
-- 🗺️ Mapa do Brasil (mais forte a cor, mais nomeações no estado)
+- 🆕 O que mudou desde a sua última visita
+- ⭐ Seguir os tribunais que interessam a você
+- 🔔 Avisos no navegador e [feed](https://alexandereis.github.io/tse-dashboard/feed.xml) para leitores de RSS
 - 🌙 Tema claro/escuro
-- 🔎 Busca por nome (ignora acentos) e filtros por estado e cargo
+- 🔎 Busca por nome (ignora acentos), com o filtro guardado no endereço
 - ⬇️ Exportar a lista em CSV
 - 📷 Compartilhar as convocações do dia como imagem
 - 🔄 Atualização automática da tela (sem precisar dar F5)
@@ -53,7 +57,7 @@ sai uma nomeação nova, o painel se atualiza sozinho.
 Quando um tribunal **torna sem efeito** uma nomeação (o candidato não tomou posse,
 desistiu, ou a portaria saiu com erro), o painel acompanha: a pessoa sai da conta
 de *nomeações em vigor*, mas continua visível na aba **Movimentações** e, se você
-quiser, na Lista Completa — com o nome riscado e o motivo. Já uma **exoneração**
+quiser, na Lista completa — com o nome riscado e o motivo. Já uma **exoneração**
 não tira ninguém: quem foi exonerado tomou posse e depois saiu, então a convocação
 aconteceu de verdade.
 
@@ -68,7 +72,7 @@ duas portarias aparecem, cada uma com a sua situação.
 **Aproveitamento** fica à parte. Às vezes outro órgão nomeia candidatos da lista
 de um TRE (o TJDFT usou a lista do TRE-DF em outubro de 2026), ou um TRE nomeia
 candidatos do concurso de outro órgão (o TRE-MT usou o concurso do TRT-23 em julho
-de 2026). Essas nomeações aparecem na Lista Completa com o selo
+de 2026). Essas nomeações aparecem na Lista completa com o selo
 **aproveitamento**, mas não entram em nenhuma conta do painel: não são nomeações
 do concurso unificado feitas por um tribunal eleitoral.
 
@@ -121,7 +125,23 @@ de volta na execução seguinte.
 Os três comandos saem com código 1 quando há algo para olhar. A varredura também
 roda sozinha **uma vez por mês** (workflow "Varredura mensal do DOU"): incorpora as
 anulações que faltavam e, se sobrar nomeado fora da base ou ato suspeito, o job
-falha e o GitHub avisa por e-mail. Testes: `python collector/test_*.py`.
+falha e o GitHub avisa por e-mail.
+
+O `feed.xml` é gravado junto com a base, pelo próprio robô. Já o
+`data/contest.json` é **atualizado à mão**: guarda as vagas do edital, as datas de
+homologação e o último edital conferido. Se o TSE prorrogar o concurso, mude
+`prorrogado` para `true` ali, e o prazo na página se corrige.
+
+A página não tem etapa de build nem biblioteca externa: `assets/core.js` é a
+lógica (testada sem navegador), `assets/charts.js` desenha os gráficos e
+`assets/app.js` monta as telas. Para lançar uma versão, mude o topo do CHANGELOG
+e o `?v=` dos arquivos no `index.html`; um teste acusa se os dois divergirem.
+Testes:
+
+```bash
+node --test tests/core.test.js
+for t in collector/test_*.py; do python "$t"; done
+```
 
 ## ⚖️ Aviso
 

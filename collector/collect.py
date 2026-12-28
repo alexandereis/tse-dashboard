@@ -46,6 +46,7 @@ from parser import (
 )
 import anulacoes as anul
 import correcoes as corr
+import feed
 import inlabs
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -942,6 +943,7 @@ def main():
     os.makedirs(os.path.dirname(ARQ_DADOS), exist_ok=True)
     with open(ARQ_DADOS, "w", encoding="utf-8") as f:
         json.dump(saida, f, ensure_ascii=False, indent=2)
+    feed.write(saida)
     t = saida
     print(f"\nOK! Houve novidade. {t['total']} nomeações em vigor "
           f"+ {t['total_sem_efeito']} tornadas sem efeito = {t['total_publicado']} do concurso"

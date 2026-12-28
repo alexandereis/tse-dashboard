@@ -76,10 +76,10 @@ jobs:
           # efeito e data/correcoes.json as republicações/retificações de nome;
           # os dois só mudam quando aparece coisa nova, então entram no mesmo
           # commit sem gerar ruído.
-          if git diff --quiet -- data/nomeacoes.json data/anulacoes.json data/correcoes.json; then
+          if git diff --quiet -- data/nomeacoes.json data/anulacoes.json data/correcoes.json feed.xml; then
             echo "Sem novidades no DOU. Nada a commitar."
           else
-            git add data/nomeacoes.json data/anulacoes.json data/correcoes.json
+            git add data/nomeacoes.json data/anulacoes.json data/correcoes.json feed.xml
             git commit -m "chore: atualiza nomeações ($(date -u +'%Y-%m-%d %H:%M UTC'))"
             git push
             echo "Dados atualizados e enviados!"

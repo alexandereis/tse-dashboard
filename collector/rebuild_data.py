@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import anulacoes as anul
 import correcoes as corr
+import feed
 # A chave e os totais são os do coletor: a renomeação (mesma pessoa, mesmo
 # cargo, outro ato depois de uma anulação) tem linha própria, e aproveitamento
 # não soma nos totais. Duas regras diferentes aqui e lá fariam a regeneração
@@ -92,6 +93,7 @@ def main():
     os.makedirs(os.path.dirname(ARQ_DADOS), exist_ok=True)
     with open(ARQ_DADOS, "w", encoding="utf-8") as f:
         json.dump(saida, f, ensure_ascii=False, indent=2)
+    feed.write(saida)
     print(f"data/nomeacoes.json regenerado: {saida['total']} em vigor + "
           f"{saida['total_sem_efeito']} tornadas sem efeito = {saida['total_publicado']} "
           f"do concurso, + {saida['total_aproveitamento']} de aproveitamento = {len(regs)} "
