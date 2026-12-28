@@ -14,6 +14,21 @@ O número segue o formato **MAIOR.MENOR.CORREÇÃO**:
 
 ---
 
+## [2.0.1] — 2026-12-28
+
+**Um link adulterado travava a página**
+
+O filtro de cargo pode vir no endereço (`?cargo=analista`). Com certas palavras
+internas do JavaScript no lugar do cargo, como `constructor`, a página aceitava o
+valor, parava de carregar e continuava assim nas visitas seguintes, porque a
+escolha fica salva no navegador. Nenhum dado era exposto.
+
+- O painel só aceita os cargos e tribunais que existem. Quem tiver caído no
+  problema volta ao normal ao abrir o painel de novo.
+- Teste novo em `tests/core.test.js` (agora são 20). No navegador, quatro links
+  adulterados abrem a página normalmente.
+- Nenhum dado muda.
+
 ## [2.0.0] — 2026-12-28
 
 **Painel redesenhado: responde primeiro se saiu convocação, mostra o prazo do

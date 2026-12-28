@@ -167,6 +167,14 @@ test('routes: old #SP links, filters in the address, junk falls back', () => {
   assert.equal(C.formatRoute('tribunal', {}, 'SP'), '#/tribunal/SP');
 });
 
+test('lookup tables: names every object inherits are not courts nor jobs', () => {
+  // ?cargo=constructor used to pass as a job, break the page and stay saved.
+  for (const key of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+    assert.equal(C.JOBS[key], undefined, key);
+    assert.equal(C.COURTS[key], undefined, key);
+  }
+});
+
 test('version: every asset in index.html and the CHANGELOG agree', () => {
   const versions = [...read('index.html').matchAll(/assets\/[\w.]+\?v=([\d.]+)/g)].map(m => m[1]);
   assert.ok(versions.length >= 4, 'index.html should load at least 4 versioned assets');

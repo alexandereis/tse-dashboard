@@ -9,7 +9,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  // No prototype: both are looked up with text that comes from the address, and
+  // a plain object would answer to "constructor".
   const COURTS = {
+    __proto__: null,
     TSE: 'TSE (sede)', AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará',
     DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso',
     MS: 'Mato Grosso do Sul', MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná',
@@ -17,7 +20,7 @@
     RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina',
     SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins',
   };
-  const JOBS = { analista: 'Analista', tecnico: 'Técnico' };
+  const JOBS = { __proto__: null, analista: 'Analista', tecnico: 'Técnico' };
   const VIEWS = ['geral', 'tribunais', 'tribunal', 'lista', 'movimentacoes'];
   const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const MONTHS_LONG = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto',
